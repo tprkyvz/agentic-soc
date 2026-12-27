@@ -160,7 +160,10 @@ class IncidentStep(BaseModel):
 
 class Incident(BaseModel):
     """Output of the Correlator Agent: several cases that belong to one attacker."""
-    source_ip: str
+    source_ips: list[str] = Field(description="Address of the attacker; several if it is unclear which one it was")
+    other_logins: list[str] = Field(
+        default_factory=list, description="Addresses that were logged in to the same account at the same time"
+    )
     accounts: list[str] = Field(description="Local accounts the attacker used after logging in")
     steps: list[IncidentStep]
     unclear_alone: list[str] = Field(description="Suspects that were not confirmed as an attack on their own")

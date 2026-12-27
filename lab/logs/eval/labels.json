@@ -1202,7 +1202,9 @@
     "type": "auto",
     "incidents": [
       {
-        "source_ip": "203.0.113.50",
+        "sources": [
+          "203.0.113.50"
+        ],
         "accounts": [
           "deploy"
         ],
@@ -1215,16 +1217,29 @@
     "type": "auto",
     "incidents": [
       {
-        "source_ip": "203.0.113.55",
+        "sources": [
+          "203.0.113.55"
+        ],
         "accounts": [],
         "note": "SQL injection, then a failed password attack"
       },
       {
-        "source_ip": "203.0.113.56",
+        "sources": [
+          "203.0.113.56"
+        ],
         "accounts": [
           "backup"
         ],
         "note": "takes over an account that a colleague uses later"
+      },
+      {
+        "sources": [
+          "203.0.113.89"
+        ],
+        "accounts": [
+          "ops"
+        ],
+        "note": "an administrator logs in to the same account during the attack"
       }
     ]
   },
@@ -1233,37 +1248,66 @@
     "type": "auto",
     "incidents": [
       {
-        "source_ip": "203.0.113.85",
+        "sources": [
+          "203.0.113.85"
+        ],
         "accounts": [
           "ftpadmin"
         ],
         "note": "quiet login below the threshold, then a root shell"
       },
       {
-        "source_ip": "203.0.113.86",
+        "sources": [
+          "203.0.113.86"
+        ],
         "accounts": [],
         "note": "scan, then XSS"
       },
       {
-        "source_ip": "203.0.113.87",
+        "sources": [
+          "203.0.113.87"
+        ],
         "accounts": [
           "mert"
         ],
         "note": "takes over an account and creates another"
       },
       {
-        "source_ip": "203.0.113.88",
+        "sources": [
+          "203.0.113.88"
+        ],
         "accounts": [
           "support"
         ],
         "note": "uses the created account from another address"
       },
       {
-        "source_ip": "203.0.113.89",
-        "accounts": [
-          "ops"
+        "sources": [
+          "203.0.113.120"
         ],
-        "note": "an administrator logs in to the same account during the attack"
+        "accounts": [
+          "rapor"
+        ],
+        "note": "a colleague had logged out before"
+      },
+      {
+        "sources": [
+          "198.51.100.60",
+          "10.7.0.21"
+        ],
+        "accounts": [
+          "ortak"
+        ],
+        "note": "two sessions at once, no sign of who it was"
+      },
+      {
+        "sources": [
+          "203.0.113.121"
+        ],
+        "accounts": [
+          "web2"
+        ],
+        "note": "break-in while a colleague works with the account"
       }
     ]
   }

@@ -59,7 +59,7 @@ def test_whole_attack(summary):
         scan("02:00:00"), login("02:10:00", "deploy", failures=12),
         sudo("02:12:00", "deploy", "/bin/cat /etc/shadow"), sudo("02:13:00", "deploy", "/bin/rm /var/log/auth.log"),
     )
-    assert (incident.source_ip, incident.accounts, incident.unclear_alone) == (ATTACKER, ["deploy"], [])
+    assert (incident.source_ips, incident.accounts, incident.unclear_alone) == ([ATTACKER], ["deploy"], [])
     assert [(s.phase, s.technique, s.line_no) for s in incident.steps] == [
         ("Keşif", "T1046", 1), ("İlk erişim", "T1110.001", 13), ("İlk erişim", "T1078", 25),
         ("Kimlik bilgisi çalma", "T1003.008", 26), ("İz silme", "T1685.006", 27),
@@ -105,8 +105,44 @@ def test_commands_belong_to_the_latest_login():
         login("02:10:00", "backup", failures=12), sudo("02:12:00", "backup", ROOT_SHELL),
         login("08:00:00", "backup", ADMIN), sudo("08:01:00", "backup", "/usr/bin/id"),
     )
-    assert [i.source_ip for i in result] == [ATTACKER]
+    assert [i.source_ips for i in result] == [[ATTACKER]]
     assert "sudo ile 1 komut" not in " ".join(s.text for s in result[0].steps)
+
+
+def session(clock_in, user, ip, pid, clock_out=None):
+    lines = [f"Dec 14 {clock_in} srv sshd[{pid}]: Accepted password for {user} from {ip} port 1 ssh2"]
+    if clock_out:
+        lines.append(f"Dec 14 {clock_out} srv sshd[{pid}]: pam_unix(sshd:session): session closed for user {user}")
+    return lines
+
+
+def test_known_attacker_is_blamed_not_the_colleague_who_logged_in_later():
+    (incident,) = incidents(
+        login("02:00:00", "ops", failures=12), session("02:05:00", "ops", ADMIN, 7), sudo("02:06:00", "ops", ROOT_SHELL),
+    )
+    assert (incident.source_ips, incident.other_logins) == ([ATTACKER], [ADMIN])
+
+
+def test_nobody_is_picked_if_the_source_is_unclear(summary):
+    (incident,) = incidents(
+        session("02:00:00", "ops", "198.51.100.4", 5), session("02:05:00", "ops", ADMIN, 7),
+        sudo("02:06:00", "ops", ROOT_SHELL),
+    )
+    assert incident.source_ips == ["198.51.100.4", ADMIN]
+    assert "henüz engelleme" in incident.actions[0]
+    assert "unclear, one of" in summary[0]
+
+
+@pytest.mark.parametrize(
+    "colleague",
+    [session("01:00:00", "ops", ADMIN, 5, "01:30:00"), session("02:05:00", "ops", ADMIN, 5, "02:05:30")],
+    ids=["logged out before", "logged out in between"],
+)
+def test_closed_sessions_are_ruled_out(colleague):
+    (incident,) = incidents(
+        colleague[:1], session("02:00:00", "ops", ATTACKER, 7), colleague[1:], sudo("02:06:00", "ops", ROOT_SHELL),
+    )
+    assert (incident.source_ips, incident.other_logins) == ([ATTACKER], [])
 
 
 def test_failed_summary_keeps_the_incident(monkeypatch):

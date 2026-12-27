@@ -49,6 +49,10 @@ _ISO_TS = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})")
 # The program that wrote a syslog line: "Jun 23 14:05:01 host sshd[123]: ..."
 _SYSLOG_PROGRAM = re.compile(r"^(?:\w{3}\s+\d{1,2}\s+[\d:]{8}|\d{4}-\S+)\s+\S+\s+([\w./-]+)(?:\[\d+\])?:\s*(.*)$")
 
+# The process ID connects the end of a session, which names no address, with its login.
+_SSHD_PID = re.compile(r"\bsshd(?:-session)?\[(\d+)\]:")
+_SESSION_CLOSED = "pam_unix(sshd:session): session closed for user"
+
 # Syslog timestamp: "Jun 23 14:05:01"
 _SYSLOG_TS = re.compile(
     r"^(\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})"
@@ -106,6 +110,9 @@ def parse_ssh_line(raw_line: str, source: str = "", line_no: int | None = None) 
         "timestamp": _parse_timestamp(line), "log_type": "ssh",
     }
 
+    m = _SSHD_PID.search(line)
+    pid = m.group(1) if m else None
+
     for action, pattern in _SSH_PATTERNS:
         m = pattern.search(line)
         if m:
@@ -114,13 +121,13 @@ def parse_ssh_line(raw_line: str, source: str = "", line_no: int | None = None) 
                 action=action,
                 username=m.group(1) or None,
                 source_ip=m.group(2),
-                details={"port": m.group(3)},
+                details={"port": m.group(3), "pid": pid},
             )
 
     # SSH ile ilgili ama kategorize edilemeyen satır
     lower = line.lower()
     if any(kw in lower for kw in ("sshd", "ssh", "auth")):
-        return Event(**common, action="other")
+        return Event(**common, action="other", details={"pid": pid, "session_closed": _SESSION_CLOSED in line})
 
     return None
 

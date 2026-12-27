@@ -143,8 +143,8 @@ select board". Results on the held-out split with `granite4.1:3b`, December 2026
 - The 13 missed attackers were missed by the rules, before any agent saw them. Nine belong to
   distributed attacks: a botnet that rotates usernames, and a port scan spread over several
   addresses. The others are uncommon SQL injections and ways to open a root shell.
-- Four of five attacks that span several log types are joined correctly. In the fifth, an
-  administrator logs in to the same account during the attack and is blamed for it.
+- Six of seven attacks that span several log types are joined correctly. The seventh was
+  sent to human review instead, because the model did not consider the root shell an attack.
 - Results are better for SSH and web logs than for `sudo` and firewall logs, which were added
   last.
 - The logs are small, synthetic and written by the same people as the system. Expect lower
@@ -175,8 +175,10 @@ python -m pytest
   is marked for review instead of confirmed.
 - Attackers who stay below the alert threshold are not investigated at all. A botnet is
   recognized only if several addresses try the same username within an hour.
-- Commands are attributed to the most recent login with the account. If an attacker and a
-  colleague use the same account at the same time, the wrong one may be blamed.
+- `sudo` logs do not say which login a command came from. If several people were logged in
+  to the account and none of them is a known attacker, the report names all of them as
+  possible sources.
+- The model's verdict can change between runs of the same log.
 - Payloads in request bodies are not detected, because access logs do not contain them.
 - Accuracy has not been measured on real-world data.
 - The live SSH scenario (`lab/victims/ssh-bruteforce`) needs work: its script does not send

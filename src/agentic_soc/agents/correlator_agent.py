@@ -4,14 +4,17 @@ agents/correlator_agent.py – Correlator Agent.
 Runs after the individual cases and joins those that belong to one attacker, for
 example a port scan, a password attack and the root shell that followed. The
 links are made in code: the same source IP, or a local account that was used
-right after a login from that IP. The model only writes the summary.
+while somebody was logged in to it from that IP. The model only writes the summary.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ..engine.models import AgentState, Event, Incident, IncidentStep
 from . import playbooks
 from .reporter_agent import checked_summary
+
+# A login without a recorded end is considered closed after this time.
+_MAX_SESSION = timedelta(hours=12)
 
 _SYSTEM_PROMPT = """\
 You tell the story of one attack to a colleague who has not seen the logs.
@@ -32,25 +35,53 @@ def _is_before(event: Event, other: Event) -> bool:
     return event.line_no < other.line_no
 
 
-def _login_before(command: Event, logins: list[Event]) -> Event | None:
-    """The last login with the account before the command: most likely the session that ran it."""
-    latest = None
-    for login in logins:
-        if login.username == command.username and _is_before(login, command):
-            if latest is None or _is_before(latest, login):
-                latest = login
-    return latest
+def _open_logins(command: Event, events: list[Event]) -> list[Event]:
+    """
+    Logins with the account of a command whose session may still have been open, one
+    per address, oldest first. A sudo line does not say which session it came from.
+    """
+    latest: dict[str, Event] = {}
+    for login in events:
+        if (
+            login.log_type != "ssh" or login.action != "accepted"
+            or login.username != command.username or not _is_before(login, command)
+        ):
+            continue
+        if login.timestamp and command.timestamp and command.timestamp - login.timestamp > _MAX_SESSION:
+            continue
+        pid = login.details.get("pid")
+        if pid and any(
+            e.log_type == "ssh" and e.details.get("session_closed") and e.details.get("pid") == pid
+            and _is_before(login, e) and _is_before(e, command)
+            for e in events
+        ):
+            continue
+        latest[login.source_ip] = login
+    return sorted(latest.values(), key=lambda e: (e.timestamp or datetime.max, e.line_no))
 
 
-def _commands_by_ip(events: list[Event]) -> dict[str, list[Event]]:
-    """sudo and su activity, attributed to the IP that had logged in with the account."""
-    logins = [e for e in events if e.log_type == "ssh" and e.action == "accepted"]
-    result: dict[str, list[Event]] = {}
+def _is_suspicious(command: Event) -> bool:
+    return bool(command.signatures) or command.action != "sudo_command"
+
+
+def _attribute(events: list[Event], attackers: set[str]) -> dict[tuple[str, ...], list[Event]]:
+    """
+    Assign sudo and su activity to the addresses it may have come from. With several
+    open sessions, a suspicious command belongs to an address that is already known
+    as an attacker. If there is none, all of them stay possible: nobody is picked.
+    """
+    result: dict[tuple[str, ...], list[Event]] = {}
     for e in events:
-        if e.log_type == "sudo" and e.username:
-            login = _login_before(e, logins)
-            if login:
-                result.setdefault(login.source_ip, []).append(e)
+        if e.log_type != "sudo" or not e.username:
+            continue
+        candidates = [login.source_ip for login in _open_logins(e, events)]
+        if not candidates:
+            continue
+        if not _is_suspicious(e):
+            sources = candidates[-1:]
+        else:
+            sources = [ip for ip in candidates if ip in attackers] or candidates
+        result.setdefault(tuple(sources), []).append(e)
     return result
 
 
@@ -78,7 +109,7 @@ def _network_steps(state: AgentState) -> list[IncidentStep]:
         if e.action == "accepted":
             logins.setdefault(e.username, e)
     steps = [
-        _step(e, "İlk erişim", f"SSH'e {name} hesabıyla girdi", f"logged in over SSH as {name}", "T1078")
+        _step(e, "İlk erişim", f"{e.source_ip}, SSH'e {name} hesabıyla girdi", f"{e.source_ip} logged in over SSH as {name}", "T1078")
         for name, e in logins.items()
     ]
     if failed:
@@ -128,11 +159,52 @@ def _result(incident: Incident) -> str:
 
 def _summary(incident: Incident) -> str:
     facts = "\n".join(
-        [f"Attacker address: {incident.source_ip}"]
+        [
+            f"Attacker address: {incident.source_ips[0]}" if len(incident.source_ips) == 1 else
+            f"Attacker address: unclear, one of {', '.join(incident.source_ips)}; the others may be innocent"
+        ]
         + [f"Step {i}: {step.text_en}" for i, step in enumerate(incident.steps, 1)]
         + [f"Result: {_result(incident)}"]
     )
     return checked_summary(_SYSTEM_PROMPT, facts)
+
+
+def _incident(
+    sources: tuple[str, ...], cases: list[AgentState], commands: list[Event], sudo_cases: dict[str, AgentState],
+    events: list[Event],
+) -> Incident | None:
+    """The incident of one source, or None if the cases do not add up to one."""
+    accounts = list(dict.fromkeys(e.username for e in commands))
+    account_cases = [sudo_cases[a] for a in accounts if a in sudo_cases]
+    # A confirmed sudo case counts only if this source ran the suspicious commands.
+    suspicious_accounts = {e.username for e in commands if _is_suspicious(e)}
+    confirmed = [c for c in cases if _confirmed(c)] + [
+        c for c in account_cases if _confirmed(c) and c.event.username in suspicious_accounts
+    ]
+    if len(cases) + bool(commands) < 2 or not confirmed:
+        return None
+
+    steps = [step for case in cases for step in _network_steps(case)] + _command_steps(commands)
+    steps.sort(key=lambda step: (step.timestamp or datetime.max, step.line_no))
+    others = {
+        login.source_ip for e in commands if _is_suspicious(e) for login in _open_logins(e, events)
+    } - set(sources)
+    got_in = any(step.technique == "T1078" for step in steps)
+    incident = Incident(
+        source_ips=list(sources),
+        other_logins=sorted(others),
+        accounts=accounts,
+        steps=steps,
+        unclear_alone=[c.event.suspect for c in cases + account_cases if not _confirmed(c)],
+        summary="",
+        actions=playbooks.incident_actions(list(sources), accounts, got_in),
+    )
+    try:
+        incident.summary = _summary(incident)
+    except Exception as e:
+        incident.errors.append(f"Correlator: {e}")
+        incident.summary = f"{' veya '.join(sources)} adresinden başlayan saldırı {len(steps)} adımda izlendi."
+    return incident
 
 
 def find_incidents(results: list[dict]) -> list[Incident]:
@@ -144,41 +216,23 @@ def find_incidents(results: list[dict]) -> list[Incident]:
     states = [AgentState(**r) for r in results]
     if not states:
         return []
-    commands_by_ip = _commands_by_ip(states[0].log_events)
+    events = states[0].log_events
     sudo_cases = {s.event.username: s for s in states if s.event.target_service == "sudo"}
     by_ip: dict[str, list[AgentState]] = {}
     for s in states:
         if s.event.source_ip:
             by_ip.setdefault(s.event.source_ip, []).append(s)
 
+    attackers = {ip for ip, cases in by_ip.items() if any(map(_confirmed, cases))}
+    commands = _attribute(events, attackers)
     incidents = []
-    for ip, cases in by_ip.items():
-        commands = commands_by_ip.get(ip, [])
-        accounts = list(dict.fromkeys(e.username for e in commands))
-        account_cases = [sudo_cases[a] for a in accounts if a in sudo_cases]
-        # A confirmed sudo case counts only if this IP ran the suspicious commands.
-        flagged_accounts = {e.username for e in commands if e.signatures or e.action != "sudo_command"}
-        confirmed = [c for c in cases if _confirmed(c)] + [
-            c for c in account_cases if _confirmed(c) and c.event.username in flagged_accounts
+    for sources in dict.fromkeys([(ip,) for ip in by_ip] + list(commands)):
+        # If the source is unclear, only the logins matter, not what else the addresses did.
+        cases = [
+            c for ip in sources for c in by_ip.get(ip, [])
+            if len(sources) == 1 or c.event.target_service == "ssh"
         ]
-        if len(cases) + bool(commands) < 2 or not confirmed:
-            continue
-
-        steps = [step for case in cases for step in _network_steps(case)] + _command_steps(commands)
-        steps.sort(key=lambda step: (step.timestamp or datetime.max, step.line_no))
-        members = cases + account_cases
-        incident = Incident(
-            source_ip=ip,
-            accounts=accounts,
-            steps=steps,
-            unclear_alone=[c.event.suspect for c in members if not _confirmed(c)],
-            summary="",
-            actions=playbooks.incident_actions(ip, accounts, got_in=any(s.technique == "T1078" for s in steps)),
-        )
-        try:
-            incident.summary = _summary(incident)
-        except Exception as e:
-            incident.errors.append(f"Correlator: {e}")
-            incident.summary = f"{ip} adresinden başlayan saldırı {len(steps)} adımda izlendi."
-        incidents.append(incident)
+        incident = _incident(sources, cases, commands.get(sources, []), sudo_cases, events)
+        if incident:
+            incidents.append(incident)
     return incidents

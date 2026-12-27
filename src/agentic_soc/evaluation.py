@@ -116,15 +116,18 @@ def evaluate_incidents(split: str) -> list[dict]:
         parse, group = _scenario(log["type"])
         events = parse((_LOGS / name).read_text(encoding="utf-8").splitlines(), name)
         states = [_run_agents(AgentState(event=e, log_events=events)) for e in group(events)]
-        found = {i.source_ip: sorted(i.accounts) for i in find_incidents([s.model_dump() for s in states])}
+        found = {tuple(sorted(i.source_ips)): sorted(i.accounts) for i in find_incidents([s.model_dump() for s in states])}
         for expected in log["incidents"]:
-            accounts = found.pop(expected["source_ip"], None)
+            accounts = found.pop(tuple(sorted(expected["sources"])), None)
             results.append({
-                "log": name, "source_ip": expected["source_ip"], "note": expected["note"],
+                "log": name, "sources": expected["sources"], "note": expected["note"],
                 "result": "missed" if accounts is None
                 else "correct" if accounts == sorted(expected["accounts"]) else "wrong accounts",
             })
-        results += [{"log": name, "source_ip": ip, "note": f"accounts: {a}", "result": "invented"} for ip, a in found.items()]
+        results += [
+            {"log": name, "sources": list(sources), "note": f"accounts: {accounts}", "result": "invented"}
+            for sources, accounts in found.items()
+        ]
     return results
 
 
@@ -203,7 +206,7 @@ def main() -> None:
     incidents = evaluate_incidents(args.split) if args.type in (None, "chain") else []
     for i in incidents:
         mark = "[green]✓[/green]" if i["result"] == "correct" else "[red]✗[/red]"
-        console.print(f"{mark} incident {i['source_ip']:16} {i['result']:15} [dim]{i['note']}[/dim]", highlight=False)
+        console.print(f"{mark} incident {' or '.join(i['sources']):30} {i['result']:15} [dim]{i['note']}[/dim]", highlight=False)
     if incidents:
         summary["incidents"] = dict(Counter(i["result"] for i in incidents))
         console.print(f"Incidents: {summary['incidents']}")

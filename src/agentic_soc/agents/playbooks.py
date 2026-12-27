@@ -146,10 +146,15 @@ SUDO_STEPS = {
 }
 
 
-def incident_actions(source_ip: str, accounts: list[str], got_in: bool) -> list[str]:
+def incident_actions(sources: list[str], accounts: list[str], got_in: bool) -> list[str]:
     """Order matters: contain first, then find out how far the attacker got."""
-    ip = parse_ip(source_ip)
-    actions = [f"{ip or 'Kaynak'} adresini engelle"]
+    if len(sources) == 1:
+        actions = [f"{parse_ip(sources[0]) or 'Kaynak'} adresini engelle"]
+    else:
+        actions = [
+            f"Komutları hangi oturumun çalıştırdığı belli değil ({', '.join(sources)}): "
+            "hesabı kullanan kişilere sor, adresleri henüz engelleme"
+        ]
     if accounts:
         actions += [
             f"Şu hesapları kilitle ve oturumlarını kapat: {', '.join(accounts)}",

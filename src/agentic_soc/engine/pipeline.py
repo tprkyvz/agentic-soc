@@ -345,13 +345,15 @@ def _print_incident(incident: Incident) -> None:
         text.append(f"[{step.technique}, satır {step.line_no}]\n", style="dim")
     if incident.unclear_alone:
         text.append(f"\nTek başına kesin olmayan, zincirle anlam kazanan: {', '.join(incident.unclear_alone)}\n")
+    if incident.other_logins:
+        text.append(f"\nAynı hesapta o sırada açık olan başka oturumlar: {', '.join(incident.other_logins)}\n")
     text.append("\nÖnce yapılacaklar:\n", style="bold red")
     for n, action in enumerate(incident.actions, 1):
         text.append(f"  {n}. {action}\n")
     if incident.errors:
         text.append(f"\n⚠ {'; '.join(incident.errors)}", style="dim yellow")
     console.print()
-    console.print(Panel(text, title=f"[bold red]🔗 Birleşik Saldırı – {incident.source_ip}[/bold red]", border_style="red"))
+    console.print(Panel(text, title=f"[bold red]🔗 Birleşik Saldırı – {' veya '.join(incident.source_ips)}[/bold red]", border_style="red"))
 
 
 # ---------------------------------------------------------------------------

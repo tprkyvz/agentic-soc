@@ -20,7 +20,8 @@ innocent. Attackers also have the accepted attack types and the expected outcome
   does not prove that it worked
 
 Logs of whole attacks (`*_chain.log`) list the expected incidents instead: the address of
-the attacker and the accounts it used after logging in.
+the attacker, or all possible ones if the log leaves it open, and the accounts it used after
+logging in.
 
 The logs are divided into two splits:
 
