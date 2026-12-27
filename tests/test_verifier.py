@@ -12,11 +12,13 @@ from src.agentic_soc.engine.pipeline import _scenario
 IP = "192.0.2.1"
 
 
-def accused(log_type, lines, verdict="attack"):
+def accused(log_type, lines, verdict="attack", related_ips=()):
     parse_lines, group = _scenario(log_type)
     events = parse_lines(lines, "x.log")
+    event = group(events)[0]
+    event.related_ips = list(related_ips)
     return AgentState(
-        event=group(events)[0],
+        event=event,
         log_events=events,
         investigation_result=InvestigationResult(
             verdict=verdict, attack_type="brute_force", outcome="failed", summary="", evidence=[]
@@ -24,13 +26,13 @@ def accused(log_type, lines, verdict="attack"):
     )
 
 
-def ssh_lines(*attempts, gap):
+def ssh_lines(*attempts, gap, ip=IP):
     """attempts: (username, number of failures, logs in afterwards)"""
     lines, second = [], 0
     for user, failures, accepted in attempts:
         for word in ["Failed"] * failures + ["Accepted"] * accepted:
             clock = f"{second // 3600:02}:{second // 60 % 60:02}:{second % 60:02}"
-            lines.append(f"Dec 07 {clock} srv sshd[1]: {word} password for {user} from {IP} port 1 ssh2")
+            lines.append(f"Dec 07 {clock} srv sshd[1]: {word} password for {user} from {ip} port 1 ssh2")
             second += gap
     return lines
 
@@ -67,6 +69,7 @@ def no_real_llm(monkeypatch):
         ("gave up", [("ayse", 7, 0)], 10, "disputed"),
         ("office behind one IP", [("ali", 2, 1), ("can", 2, 1), ("elif", 2, 1)], 10, "disputed"),
         ("service with an old password", [("backup", 60, 0)], 300, "disputed"),
+        ("unsure of the username", [("ozan", 4, 0), ("ozan.k", 3, 0), ("okaya", 0, 1)], 10, "disputed"),
         ("too fast for a person", [("root", 9, 1)], 1, "confirmed"),
         ("too many failures", [("admin", 15, 1)], 10, "confirmed"),
         ("several guessed usernames", [("root", 4, 0), ("oracle", 4, 0)], 10, "confirmed"),
@@ -77,6 +80,22 @@ def test_ssh(case, attempts, gap, status):
     result = verifier_node(accused("ssh", ssh_lines(*attempts, gap=gap)))
     assert result.errors == []
     assert result.verification_result.status == status, case
+
+
+@pytest.mark.parametrize(
+    "ip, related, attempts, status",
+    [
+        ("10.0.0.1", ["10.0.0.2", "10.0.0.3"], [("svc", 2, 0)], "disputed"),
+        ("10.0.0.1", ["10.0.0.2", "203.0.113.3"], [("svc", 2, 0)], "confirmed"),
+        ("203.0.113.1", ["203.0.113.2", "203.0.113.3"], [("root", 2, 0)], "confirmed"),
+        ("10.0.0.1", [], [("deploy", 12, 1)], "disputed"),
+        ("10.0.0.1", [], [("root", 8, 0), ("admin", 8, 0)], "confirmed"),
+    ],
+    ids=["servers with an old password", "partly external", "botnet", "fast automation", "infected machine"],
+)
+def test_ssh_networks(ip, related, attempts, status):
+    state = accused("ssh", ssh_lines(*attempts, gap=1, ip=ip), related_ips=related)
+    assert verifier_node(state).verification_result.status == status
 
 
 def web_line(path, status=200):

@@ -132,6 +132,8 @@ _ACCESS_LOG_LINE = re.compile(
 # formatından farklı, ayrı bir parser gerekiyor.
 _WEB_TS_FORMAT = "%d/%b/%Y:%H:%M:%S %z"
 
+_MAX_DECODING = 3
+
 _SEP = r"(?:\s|/\*.*?\*/)"  # SQL token ayırıcı: boşluk veya satır-içi yorum (/**/)
 
 _SQLI_PATTERNS: list[tuple[str, re.Pattern]] = [
@@ -143,19 +145,33 @@ _SQLI_PATTERNS: list[tuple[str, re.Pattern]] = [
     # "&" ends the parameter value, so "admin'--&pass=x" is a terminator too.
     ("sql_comment_terminator", re.compile(r"--(?=\s|&|$)|/\*.*?\*/\s*--?", re.IGNORECASE)),
     ("stacked_query", re.compile(r";\s*(?:drop|delete|update|insert|alter)\b", re.IGNORECASE)),
-    ("sleep_benchmark", re.compile(r"\b(?:sleep|benchmark|pg_sleep|waitfor\s+delay)\s*\(", re.IGNORECASE)),
+    ("sleep_benchmark", re.compile(r"\b(?:sleep|benchmark|pg_sleep)\s*\(|\bwaitfor\s+delay\b", re.IGNORECASE)),
     ("information_schema", re.compile(r"information_schema|sysobjects|syscolumns", re.IGNORECASE)),
     ("quote_injection", re.compile(rf"'{_SEP}*(?:or|and){_SEP}*'", re.IGNORECASE)),
 ]
 
 _XSS_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("script_tag", re.compile(r"<\s*script\b", re.IGNORECASE)),
-    ("event_handler", re.compile(r"\bon(?:error|load|mouseover|focus|click)\s*=", re.IGNORECASE)),
+    # Common handlers anywhere, any handler inside a tag. Matching all of them outside
+    # of tags would report parameters such as "online=1".
+    ("event_handler", re.compile(
+        r"\bon(?:error|load|mouseover|focus|click)\s*=|<[^>]*\bon[a-z]+\s*=", re.IGNORECASE
+    )),
     ("javascript_uri", re.compile(r"javascript\s*:", re.IGNORECASE)),
     ("html_vector_tag", re.compile(r"<\s*(?:img|svg|iframe)\b", re.IGNORECASE)),
     ("document_cookie", re.compile(r"document\.(?:cookie|location)", re.IGNORECASE)),
     ("alert_call", re.compile(r"\balert\s*\(", re.IGNORECASE)),
 ]
+
+
+def decode_url(text: str) -> str:
+    """Decode percent-encoding repeatedly: attackers encode twice to get past filters that decode once."""
+    for _ in range(_MAX_DECODING):
+        decoded = urllib.parse.unquote_plus(text, errors="replace")
+        if decoded == text:
+            break
+        text = decoded
+    return text
 
 
 def find_signatures(text: str) -> dict[str, list[str]]:
@@ -179,10 +195,8 @@ def parse_web_line(raw_line: str, source: str = "", line_no: int | None = None) 
     """
     Tek bir Nginx/Apache combined access log satırını parse et.
 
-    Path+query bir kere decode edilip (unquote_plus; "+" boşluk sayılır) imza taraması
-    tek bir geçişte yapılır – hem düz metin hem yüzde-kodlu (%27, %3Cscript%3E)
-    payload'lar aynı desenlerle yakalanır. Çift kodlama (%2527 vb.) bu sürümde
-    yakalanmaz, bilinen bir sınırlamadır.
+    Path+query tamamen decode edilip (bkz. decode_url) imza taraması yapılır; düz metin ve
+    yüzde-kodlu (%27, %2527) payload'lar aynı desenlerle yakalanır.
 
     Returns:
         Event nesnesi ya da satır formatı eşleşmiyorsa None.
@@ -195,7 +209,7 @@ def parse_web_line(raw_line: str, source: str = "", line_no: int | None = None) 
     if not m:
         return None
 
-    decoded_path = urllib.parse.unquote_plus(m.group("path") or "", errors="replace")
+    decoded_path = decode_url(m.group("path"))
 
     found = find_signatures(decoded_path)
 

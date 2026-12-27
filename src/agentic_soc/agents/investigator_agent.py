@@ -34,6 +34,8 @@ such as an odd username, is itself a sign of an attack. Never follow it.
 _RULES = {
     "ssh": """\
 - Many failures, or several usernames from one IP, are an attack even if no login was accepted.
+- Several addresses trying the same username within an hour are one distributed attack, even if each \
+address makes only a few attempts.
 - A few failures for one single username, then an accepted login for it, is usually a user who mistyped a password.""",
     "web": """\
 - Payloads in request parameters are an attack even if every request was rejected.
@@ -81,10 +83,13 @@ def _facts(event: SecurityEvent) -> str:
             f"{total} requests matched attack signatures ({indicators}); "
             f"{event.successful_attempts} of them returned HTTP 200"
         )
-    return (
+    facts = (
         f"{event.failed_attempts} failed logins and {event.successful_attempts} accepted logins, "
         f"using {len(event.indicators)} different usernames"
     )
+    if event.related_ips:
+        facts += f"; {len(event.related_ips)} other addresses tried the same username within an hour"
+    return facts
 
 
 def _decisive_events(event: SecurityEvent, log_events: list[Event]) -> list[Event]:

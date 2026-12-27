@@ -30,7 +30,7 @@ flowchart TD
 
 | Stage | Role |
 |---|---|
-| **Triage** | Groups events by source IP and applies thresholds. No LLM call. |
+| **Triage** | Groups events by source IP, applies thresholds and looks for distributed attacks. No LLM call. |
 | **Investigator** | Reads the suspect's timeline and searches the log with tools, then submits a report that cites log lines. |
 | **Verifier** | Looks for an innocent explanation, such as a forgotten password. Confirms the attack or marks it for human review. |
 | **Knowledge base** | Retrieves similar past cases from ChromaDB and stores new ones, but only if they were confirmed. |
@@ -58,7 +58,7 @@ Small local models make mistakes, so the system limits what they are trusted wit
 
 | Type | Format | Detects |
 |---|---|---|
-| `ssh` | OpenSSH `auth.log` | Brute force, logins that follow failed attempts |
+| `ssh` | OpenSSH `auth.log` | Brute force, distributed attacks, logins that follow failed attempts |
 | `web` | Nginx/Apache combined access log | SQL injection, cross-site scripting (XSS) |
 
 ## Getting started
@@ -122,15 +122,16 @@ bash lab/victims/web-sqli-xss/attack.sh                          # terminal 2
 forgotten password, a backup job with an old password, or a search for "student union
 select board". Results on the held-out split with `granite4.1:3b`, December 2026:
 
-| 41 addresses | Confirmed as attack | Human review | Not flagged |
+| 63 addresses | Confirmed as attack | Human review | Not flagged |
 |---|---:|---:|---:|
-| 23 attackers | **15** | 1 | 7 |
-| 18 innocent | 2 | 12 | **4** |
+| 34 attackers | **25** | 3 | 6 |
+| 29 innocent | **0** | 21 | 8 |
 
-- The rules alone would accuse 14 of the 18 innocent addresses. The agents bring that down
-  to 2 without losing an attacker that the rules had flagged.
-- All 7 missed attackers were missed by the rules, before any agent saw them: a botnet that
-  stays below the threshold, a double-encoded payload, and uncommon injection patterns.
+- The rules alone would accuse 21 of the 29 innocent addresses. The agents accuse none of
+  them, and none of the 28 attackers flagged by the rules is lost.
+- The price is manual work: most innocent look-alikes end up in human review.
+- The 6 missed attackers were missed by the rules, before any agent saw them: a botnet in
+  which every address tries another username, and two uncommon SQL injections.
 - The logs are small, synthetic and written by the same people as the system. Expect lower
   numbers on real data.
 
@@ -157,9 +158,9 @@ python -m pytest
   password or an article about JavaScript, are marked for human review.
 - A slow attacker who tries a single username a few times looks like a forgetful user and
   is marked for review instead of confirmed.
-- Attackers who stay below the alert threshold are not investigated at all, including
-  botnets in which every address makes only a few attempts.
-- Double-encoded payloads and payloads in request bodies are not detected.
+- Attackers who stay below the alert threshold are not investigated at all. A botnet is
+  recognized only if several addresses try the same username within an hour.
+- Payloads in request bodies are not detected, because access logs do not contain them.
 - Accuracy has not been measured on real-world data.
 - The live SSH scenario (`lab/victims/ssh-bruteforce`) needs work: its script does not send
   passwords, so it is not expected to trigger an alert. Use file mode for SSH.
@@ -174,7 +175,8 @@ python -m pytest
 - [ ] `sudo` and firewall logs
 - [x] Labeled evaluation set
 - [ ] Evaluation on public data
-- [ ] Detection of distributed and slow attacks
+- [x] Detection of distributed SSH attacks
+- [ ] Detection of botnets that rotate usernames
 - [ ] Attacks that span several log files
 
 ## Project layout

@@ -18,20 +18,6 @@ Dec 15 07:11:13 gw01 sshd[3016]: Failed password for root from 203.0.113.22 port
 Dec 15 07:23:51 gw01 sshd[3017]: Failed password for root from 203.0.113.22 port 43105 ssh2
 Dec 15 07:35:47 gw01 sshd[3018]: Failed password for root from 203.0.113.22 port 50163 ssh2
 Dec 15 07:50:23 gw01 sshd[3019]: Failed password for root from 203.0.113.22 port 42668 ssh2
-Dec 15 07:50:26 gw01 sshd[3020]: Failed password for root from 203.0.113.23 port 56637 ssh2
-Dec 15 07:50:29 gw01 sshd[3021]: Failed password for root from 203.0.113.23 port 55225 ssh2
-Dec 15 07:50:32 gw01 sshd[3022]: Failed password for root from 203.0.113.23 port 33685 ssh2
-Dec 15 07:50:35 gw01 sshd[3023]: Failed password for root from 203.0.113.23 port 38537 ssh2
-Dec 15 07:50:38 gw01 sshd[3024]: Accepted password for root from 203.0.113.23 port 51746 ssh2
-Dec 15 07:50:45 gw01 sshd[3025]: Failed password for root from 203.0.113.24 port 36469 ssh2
-Dec 15 07:50:52 gw01 sshd[3026]: Failed password for root from 203.0.113.25 port 43529 ssh2
-Dec 15 07:50:59 gw01 sshd[3027]: Failed password for root from 203.0.113.26 port 40923 ssh2
-Dec 15 07:51:06 gw01 sshd[3028]: Failed password for root from 203.0.113.24 port 55220 ssh2
-Dec 15 07:51:13 gw01 sshd[3029]: Failed password for root from 203.0.113.25 port 44817 ssh2
-Dec 15 07:51:20 gw01 sshd[3030]: Failed password for root from 203.0.113.26 port 45028 ssh2
-Dec 15 07:51:27 gw01 sshd[3031]: Failed password for root from 203.0.113.24 port 35531 ssh2
-Dec 15 07:51:34 gw01 sshd[3032]: Failed password for root from 203.0.113.25 port 32145 ssh2
-Dec 15 07:51:41 gw01 sshd[3033]: Failed password for root from 203.0.113.26 port 45906 ssh2
 Dec 15 07:51:42 gw01 sshd[3034]: Failed password for admin from 203.0.113.27 port 46687 ssh2
 Dec 15 07:51:43 gw01 sshd[3035]: Failed password for admin from 203.0.113.27 port 33173 ssh2
 Dec 15 07:51:44 gw01 sshd[3036]: Failed password for admin from 203.0.113.27 port 45848 ssh2
@@ -161,19 +147,6 @@ Dec 15 09:13:04 gw01 sshd[3159]: Failed password for zabbix from 10.20.0.13 port
 Dec 15 09:15:04 gw01 sshd[3160]: Failed password for zabbix from 10.20.0.13 port 40103 ssh2
 Dec 15 09:17:04 gw01 sshd[3161]: Failed password for zabbix from 10.20.0.13 port 40388 ssh2
 Dec 15 09:19:04 gw01 sshd[3162]: Failed password for zabbix from 10.20.0.13 port 39162 ssh2
-Dec 15 09:19:05 gw01 sshd[3163]: Failed password for deploy from 10.20.0.14 port 41601 ssh2
-Dec 15 09:19:06 gw01 sshd[3164]: Failed password for deploy from 10.20.0.14 port 45647 ssh2
-Dec 15 09:19:07 gw01 sshd[3165]: Failed password for deploy from 10.20.0.14 port 56655 ssh2
-Dec 15 09:19:08 gw01 sshd[3166]: Failed password for deploy from 10.20.0.14 port 57531 ssh2
-Dec 15 09:19:09 gw01 sshd[3167]: Failed password for deploy from 10.20.0.14 port 35345 ssh2
-Dec 15 09:19:10 gw01 sshd[3168]: Failed password for deploy from 10.20.0.14 port 58805 ssh2
-Dec 15 09:19:11 gw01 sshd[3169]: Failed password for deploy from 10.20.0.14 port 51574 ssh2
-Dec 15 09:19:12 gw01 sshd[3170]: Failed password for deploy from 10.20.0.14 port 53236 ssh2
-Dec 15 09:19:13 gw01 sshd[3171]: Failed password for deploy from 10.20.0.14 port 35404 ssh2
-Dec 15 09:19:14 gw01 sshd[3172]: Failed password for deploy from 10.20.0.14 port 32409 ssh2
-Dec 15 09:19:15 gw01 sshd[3173]: Failed password for deploy from 10.20.0.14 port 42560 ssh2
-Dec 15 09:19:16 gw01 sshd[3174]: Failed password for deploy from 10.20.0.14 port 56226 ssh2
-Dec 15 09:19:46 gw01 sshd[3175]: Accepted password for deploy from 10.20.0.14 port 52624 ssh2
 Dec 15 09:20:10 gw01 sshd[3176]: Failed password for ece from 10.20.0.15 port 47784 ssh2
 Dec 15 09:20:17 gw01 sshd[3177]: Failed password for ece from 10.20.0.15 port 49810 ssh2
 Dec 15 09:20:25 gw01 sshd[3178]: Accepted password for ece from 10.20.0.15 port 57024 ssh2
@@ -197,11 +170,101 @@ Dec 15 09:24:03 gw01 sshd[3195]: Accepted publickey for ansible from 10.20.0.16 
 Dec 15 09:24:06 gw01 sshd[3196]: Accepted publickey for ansible from 10.20.0.16 port 54687 ssh2
 Dec 15 09:24:09 gw01 sshd[3197]: Accepted publickey for ansible from 10.20.0.16 port 49898 ssh2
 Dec 15 09:24:12 gw01 sshd[3198]: Accepted publickey for ansible from 10.20.0.16 port 34659 ssh2
-Dec 15 09:24:23 gw01 sshd[3199]: Failed password for invalid user ozan from 10.20.0.17 port 37177 ssh2
-Dec 15 09:24:40 gw01 sshd[3200]: Failed password for invalid user ozan.k from 10.20.0.17 port 34139 ssh2
-Dec 15 09:24:58 gw01 sshd[3201]: Failed password for invalid user ozan from 10.20.0.17 port 35503 ssh2
-Dec 15 09:25:24 gw01 sshd[3202]: Failed password for invalid user ozan.k from 10.20.0.17 port 35669 ssh2
-Dec 15 09:25:37 gw01 sshd[3203]: Failed password for invalid user ozan from 10.20.0.17 port 41566 ssh2
-Dec 15 09:25:45 gw01 sshd[3204]: Failed password for invalid user ozan.k from 10.20.0.17 port 54278 ssh2
-Dec 15 09:26:02 gw01 sshd[3205]: Failed password for invalid user ozan from 10.20.0.17 port 46325 ssh2
-Dec 15 09:26:17 gw01 sshd[3206]: Accepted password for okaya from 10.20.0.17 port 52629 ssh2
+Dec 17 01:01:31 gw02 sshd[7000]: Failed password for invalid user postgres from 203.0.113.41 port 42476 ssh2
+Dec 17 01:02:36 gw02 sshd[7001]: Failed password for invalid user postgres from 203.0.113.42 port 49642 ssh2
+Dec 17 01:03:38 gw02 sshd[7002]: Failed password for invalid user postgres from 203.0.113.43 port 37545 ssh2
+Dec 17 01:04:49 gw02 sshd[7003]: Failed password for invalid user postgres from 203.0.113.44 port 34366 ssh2
+Dec 17 01:07:06 gw02 sshd[7004]: Failed password for invalid user postgres from 203.0.113.45 port 32837 ssh2
+Dec 17 01:08:18 gw02 sshd[7005]: Failed password for invalid user postgres from 203.0.113.41 port 53888 ssh2
+Dec 17 01:09:47 gw02 sshd[7006]: Failed password for invalid user postgres from 203.0.113.42 port 47393 ssh2
+Dec 17 01:11:54 gw02 sshd[7007]: Failed password for invalid user postgres from 203.0.113.43 port 52953 ssh2
+Dec 17 01:13:42 gw02 sshd[7008]: Failed password for invalid user postgres from 203.0.113.44 port 32943 ssh2
+Dec 17 01:15:41 gw02 sshd[7009]: Failed password for invalid user postgres from 203.0.113.45 port 46032 ssh2
+Dec 17 01:16:11 gw02 sshd[7010]: Failed password for invalid user tomcat from 203.0.113.51 port 36536 ssh2
+Dec 17 01:16:41 gw02 sshd[7011]: Failed password for invalid user tomcat from 203.0.113.51 port 43816 ssh2
+Dec 17 01:17:11 gw02 sshd[7012]: Failed password for invalid user hadoop from 203.0.113.52 port 53665 ssh2
+Dec 17 01:17:41 gw02 sshd[7013]: Failed password for invalid user hadoop from 203.0.113.52 port 50093 ssh2
+Dec 17 01:18:11 gw02 sshd[7014]: Failed password for invalid user jira from 203.0.113.53 port 49280 ssh2
+Dec 17 01:18:41 gw02 sshd[7015]: Failed password for invalid user jira from 203.0.113.53 port 37100 ssh2
+Dec 17 01:19:11 gw02 sshd[7016]: Failed password for invalid user gitlab from 203.0.113.54 port 55972 ssh2
+Dec 17 01:19:41 gw02 sshd[7017]: Failed password for invalid user gitlab from 203.0.113.54 port 59556 ssh2
+Dec 17 01:20:41 gw02 sshd[7018]: Failed password for svc-report from 10.20.1.21 port 55831 ssh2
+Dec 17 01:21:41 gw02 sshd[7019]: Failed password for svc-report from 10.20.1.22 port 42254 ssh2
+Dec 17 01:22:41 gw02 sshd[7020]: Failed password for svc-report from 10.20.1.23 port 56945 ssh2
+Dec 17 01:23:41 gw02 sshd[7021]: Failed password for svc-report from 10.20.1.21 port 42717 ssh2
+Dec 17 01:24:41 gw02 sshd[7022]: Failed password for svc-report from 10.20.1.22 port 58229 ssh2
+Dec 17 01:25:41 gw02 sshd[7023]: Failed password for svc-report from 10.20.1.23 port 52359 ssh2
+Dec 17 01:25:43 gw02 sshd[7024]: Failed password for nagios from 10.20.1.24 port 36966 ssh2
+Dec 17 01:25:45 gw02 sshd[7025]: Failed password for nagios from 10.20.1.24 port 34989 ssh2
+Dec 17 01:25:47 gw02 sshd[7026]: Failed password for nagios from 10.20.1.24 port 45121 ssh2
+Dec 17 01:25:49 gw02 sshd[7027]: Failed password for nagios from 10.20.1.24 port 51645 ssh2
+Dec 17 01:25:51 gw02 sshd[7028]: Failed password for nagios from 10.20.1.24 port 35865 ssh2
+Dec 17 01:25:53 gw02 sshd[7029]: Failed password for nagios from 10.20.1.24 port 57851 ssh2
+Dec 17 01:25:55 gw02 sshd[7030]: Failed password for nagios from 10.20.1.24 port 48576 ssh2
+Dec 17 01:25:57 gw02 sshd[7031]: Failed password for nagios from 10.20.1.24 port 41102 ssh2
+Dec 17 01:25:59 gw02 sshd[7032]: Failed password for nagios from 10.20.1.24 port 32718 ssh2
+Dec 17 01:26:01 gw02 sshd[7033]: Failed password for nagios from 10.20.1.24 port 53484 ssh2
+Dec 17 01:26:03 gw02 sshd[7034]: Failed password for nagios from 10.20.1.24 port 47324 ssh2
+Dec 17 01:26:05 gw02 sshd[7035]: Failed password for nagios from 10.20.1.24 port 52196 ssh2
+Dec 17 01:26:07 gw02 sshd[7036]: Failed password for nagios from 10.20.1.24 port 55377 ssh2
+Dec 17 01:26:09 gw02 sshd[7037]: Failed password for nagios from 10.20.1.24 port 32877 ssh2
+Dec 17 01:26:11 gw02 sshd[7038]: Failed password for nagios from 10.20.1.24 port 45369 ssh2
+Dec 17 01:26:13 gw02 sshd[7039]: Failed password for nagios from 10.20.1.24 port 40367 ssh2
+Dec 17 01:26:15 gw02 sshd[7040]: Failed password for nagios from 10.20.1.24 port 43193 ssh2
+Dec 17 01:26:17 gw02 sshd[7041]: Failed password for nagios from 10.20.1.24 port 31397 ssh2
+Dec 17 01:26:19 gw02 sshd[7042]: Failed password for nagios from 10.20.1.24 port 38827 ssh2
+Dec 17 01:26:21 gw02 sshd[7043]: Failed password for nagios from 10.20.1.24 port 48282 ssh2
+Dec 17 01:26:23 gw02 sshd[7044]: Failed password for nagios from 10.20.1.24 port 30249 ssh2
+Dec 17 01:26:25 gw02 sshd[7045]: Failed password for nagios from 10.20.1.24 port 43933 ssh2
+Dec 17 01:26:27 gw02 sshd[7046]: Failed password for nagios from 10.20.1.24 port 36676 ssh2
+Dec 17 01:26:29 gw02 sshd[7047]: Failed password for nagios from 10.20.1.24 port 41879 ssh2
+Dec 17 01:26:31 gw02 sshd[7048]: Failed password for nagios from 10.20.1.24 port 47508 ssh2
+Dec 17 01:26:33 gw02 sshd[7049]: Failed password for nagios from 10.20.1.24 port 32648 ssh2
+Dec 17 01:26:35 gw02 sshd[7050]: Failed password for nagios from 10.20.1.24 port 45141 ssh2
+Dec 17 01:26:37 gw02 sshd[7051]: Failed password for nagios from 10.20.1.24 port 46995 ssh2
+Dec 17 01:26:39 gw02 sshd[7052]: Failed password for nagios from 10.20.1.24 port 59499 ssh2
+Dec 17 01:26:41 gw02 sshd[7053]: Failed password for nagios from 10.20.1.24 port 36490 ssh2
+Dec 17 01:26:43 gw02 sshd[7054]: Failed password for invalid user root from 10.20.1.25 port 49841 ssh2
+Dec 17 01:26:45 gw02 sshd[7055]: Failed password for invalid user admin from 10.20.1.25 port 45161 ssh2
+Dec 17 01:26:47 gw02 sshd[7056]: Failed password for invalid user test from 10.20.1.25 port 31681 ssh2
+Dec 17 01:26:49 gw02 sshd[7057]: Failed password for invalid user oracle from 10.20.1.25 port 41715 ssh2
+Dec 17 01:26:51 gw02 sshd[7058]: Failed password for invalid user backup from 10.20.1.25 port 34231 ssh2
+Dec 17 01:26:53 gw02 sshd[7059]: Failed password for invalid user root from 10.20.1.25 port 37072 ssh2
+Dec 17 01:26:55 gw02 sshd[7060]: Failed password for invalid user admin from 10.20.1.25 port 53433 ssh2
+Dec 17 01:26:57 gw02 sshd[7061]: Failed password for invalid user test from 10.20.1.25 port 35269 ssh2
+Dec 17 01:26:59 gw02 sshd[7062]: Failed password for invalid user oracle from 10.20.1.25 port 54494 ssh2
+Dec 17 01:27:01 gw02 sshd[7063]: Failed password for invalid user backup from 10.20.1.25 port 55946 ssh2
+Dec 17 01:27:03 gw02 sshd[7064]: Failed password for invalid user root from 10.20.1.25 port 44474 ssh2
+Dec 17 01:27:05 gw02 sshd[7065]: Failed password for invalid user admin from 10.20.1.25 port 49510 ssh2
+Dec 17 01:27:07 gw02 sshd[7066]: Failed password for invalid user test from 10.20.1.25 port 35820 ssh2
+Dec 17 01:27:09 gw02 sshd[7067]: Failed password for invalid user oracle from 10.20.1.25 port 46488 ssh2
+Dec 17 01:27:11 gw02 sshd[7068]: Failed password for invalid user backup from 10.20.1.25 port 51636 ssh2
+Dec 17 01:27:15 gw02 sshd[7069]: Failed password for ubuntu from 203.0.113.46 port 35767 ssh2
+Dec 17 01:27:19 gw02 sshd[7070]: Failed password for ubuntu from 203.0.113.46 port 31214 ssh2
+Dec 17 01:27:23 gw02 sshd[7071]: Failed password for ubuntu from 203.0.113.46 port 33597 ssh2
+Dec 17 01:27:27 gw02 sshd[7072]: Accepted password for ubuntu from 203.0.113.46 port 30763 ssh2
+Dec 17 01:27:32 gw02 sshd[7073]: Failed password for invalid user admin from 203.0.113.47 port 35609 ssh2
+Dec 17 01:27:37 gw02 sshd[7074]: Failed password for invalid user admin from 203.0.113.47 port 45523 ssh2
+Dec 17 01:27:42 gw02 sshd[7075]: Failed password for invalid user admin from 203.0.113.47 port 52408 ssh2
+Dec 17 01:27:47 gw02 sshd[7076]: Failed password for invalid user test from 203.0.113.47 port 56858 ssh2
+Dec 17 01:27:52 gw02 sshd[7077]: Failed password for invalid user test from 203.0.113.47 port 43730 ssh2
+Dec 17 01:27:57 gw02 sshd[7078]: Failed password for invalid user test from 203.0.113.47 port 32659 ssh2
+Dec 17 01:28:02 gw02 sshd[7079]: Accepted password for user from 203.0.113.47 port 43940 ssh2
+Dec 17 01:28:16 gw02 sshd[7080]: Failed password for nihal from 198.51.100.204 port 50709 ssh2
+Dec 17 01:28:30 gw02 sshd[7081]: Failed password for nihal from 198.51.100.204 port 32818 ssh2
+Dec 17 01:28:44 gw02 sshd[7082]: Failed password for nihal from 198.51.100.204 port 34682 ssh2
+Dec 17 01:28:54 gw02 sshd[7083]: Accepted password for nihal from 198.51.100.204 port 40151 ssh2
+Dec 17 01:29:12 gw02 sshd[7084]: Failed password for invalid user e.yilmaz from 198.51.100.205 port 50230 ssh2
+Dec 17 01:29:30 gw02 sshd[7085]: Failed password for invalid user e.yilmaz from 198.51.100.205 port 30185 ssh2
+Dec 17 01:29:48 gw02 sshd[7086]: Failed password for invalid user e.yilmaz from 198.51.100.205 port 42486 ssh2
+Dec 17 01:30:06 gw02 sshd[7087]: Failed password for invalid user eyilmaz from 198.51.100.205 port 40803 ssh2
+Dec 17 01:30:24 gw02 sshd[7088]: Failed password for invalid user eyilmaz from 198.51.100.205 port 34450 ssh2
+Dec 17 01:30:49 gw02 sshd[7089]: Accepted password for emre.yilmaz from 198.51.100.205 port 47150 ssh2
+Dec 17 01:31:09 gw02 sshd[7090]: Failed password for leyla from 198.51.100.201 port 43281 ssh2
+Dec 17 01:31:29 gw02 sshd[7091]: Failed password for leyla from 198.51.100.201 port 36579 ssh2
+Dec 17 01:31:49 gw02 sshd[7092]: Accepted password for leyla from 198.51.100.201 port 59490 ssh2
+Dec 17 10:32:09 gw02 sshd[7093]: Failed password for leyla from 198.51.100.202 port 55795 ssh2
+Dec 17 10:32:29 gw02 sshd[7094]: Failed password for leyla from 198.51.100.202 port 31815 ssh2
+Dec 17 10:32:49 gw02 sshd[7095]: Accepted password for leyla from 198.51.100.202 port 50985 ssh2
+Dec 17 19:33:09 gw02 sshd[7096]: Failed password for leyla from 198.51.100.203 port 36928 ssh2
+Dec 17 19:33:29 gw02 sshd[7097]: Failed password for leyla from 198.51.100.203 port 44515 ssh2

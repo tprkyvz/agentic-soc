@@ -85,6 +85,8 @@ def _facts(state: AgentState, status: str, attack_type: str) -> str:
             f"{event.failed_attempts} failed and {event.successful_attempts} accepted SSH logins, "
             f"{len(event.indicators)} different usernames"
         )
+        if event.related_ips:
+            counts += f"; {len(event.related_ips)} other addresses tried the same username within an hour"
     lines = [
         f"Status: {_STATUS[status]}",
         f"Source IP: {event.source_ip}",

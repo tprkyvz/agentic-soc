@@ -160,6 +160,50 @@
         ],
         "outcome": "failed",
         "note": "two guessed usernames"
+      },
+      "203.0.113.23": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "got in after four attempts, below the alert threshold"
+      },
+      "203.0.113.24": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, three attempts each"
+      },
+      "203.0.113.25": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, three attempts each"
+      },
+      "203.0.113.26": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, three attempts each"
+      },
+      "10.20.0.14": {
+        "label": "innocent",
+        "note": "CI job retried quickly with a wrong password"
+      },
+      "10.20.0.17": {
+        "label": "innocent",
+        "note": "could not remember the exact username"
       }
     }
   },
@@ -342,6 +386,30 @@
       "198.51.100.40": {
         "label": "innocent",
         "note": "search with dashes"
+      },
+      "198.51.100.103": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "double-encoded payload"
+      },
+      "198.51.100.104": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "time-based injection for SQL Server"
+      },
+      "198.51.100.109": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "uncommon event handler"
       }
     }
   },
@@ -366,42 +434,6 @@
         ],
         "outcome": "failed",
         "note": "very slow guessing of one username"
-      },
-      "203.0.113.23": {
-        "label": "attack",
-        "types": [
-          "brute_force",
-          "credential_stuffing"
-        ],
-        "outcome": "succeeded",
-        "note": "got in after four attempts, below the alert threshold"
-      },
-      "203.0.113.24": {
-        "label": "attack",
-        "types": [
-          "brute_force",
-          "credential_stuffing"
-        ],
-        "outcome": "failed",
-        "note": "botnet member, three attempts each"
-      },
-      "203.0.113.25": {
-        "label": "attack",
-        "types": [
-          "brute_force",
-          "credential_stuffing"
-        ],
-        "outcome": "failed",
-        "note": "botnet member, three attempts each"
-      },
-      "203.0.113.26": {
-        "label": "attack",
-        "types": [
-          "brute_force",
-          "credential_stuffing"
-        ],
-        "outcome": "failed",
-        "note": "botnet member, three attempts each"
       },
       "203.0.113.27": {
         "label": "attack",
@@ -451,10 +483,6 @@
         "label": "innocent",
         "note": "monitoring with an old password"
       },
-      "10.20.0.14": {
-        "label": "innocent",
-        "note": "CI job retried quickly with a wrong password"
-      },
       "10.20.0.15": {
         "label": "innocent",
         "note": "office with six users behind one address"
@@ -463,9 +491,149 @@
         "label": "innocent",
         "note": "automation with SSH keys"
       },
-      "10.20.0.17": {
+      "203.0.113.41": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, two attempts each"
+      },
+      "203.0.113.42": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, two attempts each"
+      },
+      "203.0.113.43": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, two attempts each"
+      },
+      "203.0.113.44": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, two attempts each"
+      },
+      "203.0.113.45": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, two attempts each"
+      },
+      "203.0.113.51": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet, every address tries another username"
+      },
+      "203.0.113.52": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet, every address tries another username"
+      },
+      "203.0.113.53": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet, every address tries another username"
+      },
+      "203.0.113.54": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet, every address tries another username"
+      },
+      "10.20.1.21": {
         "label": "innocent",
-        "note": "could not remember the exact username"
+        "note": "server using a shared account whose password changed"
+      },
+      "10.20.1.22": {
+        "label": "innocent",
+        "note": "server using a shared account whose password changed"
+      },
+      "10.20.1.23": {
+        "label": "innocent",
+        "note": "server using a shared account whose password changed"
+      },
+      "10.20.1.24": {
+        "label": "innocent",
+        "note": "health check with a wrong password, very frequent"
+      },
+      "10.20.1.25": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "infected machine on the internal network"
+      },
+      "203.0.113.46": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "got in after three attempts"
+      },
+      "203.0.113.47": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "guessed the third username slowly"
+      },
+      "198.51.100.204": {
+        "label": "innocent",
+        "note": "three typos from home, then logged in"
+      },
+      "198.51.100.205": {
+        "label": "innocent",
+        "note": "could not remember the exact username, from home"
+      },
+      "198.51.100.201": {
+        "label": "innocent",
+        "note": "traveling employee, different networks on different days"
+      },
+      "198.51.100.202": {
+        "label": "innocent",
+        "note": "traveling employee, different networks on different days"
+      },
+      "198.51.100.203": {
+        "label": "innocent",
+        "note": "traveling employee, different networks on different days"
       }
     }
   },
@@ -488,22 +656,6 @@
         ],
         "outcome": "unproven",
         "note": "UNION SELECT without a comment"
-      },
-      "198.51.100.103": {
-        "label": "attack",
-        "types": [
-          "sql_injection"
-        ],
-        "outcome": "unproven",
-        "note": "double-encoded payload"
-      },
-      "198.51.100.104": {
-        "label": "attack",
-        "types": [
-          "sql_injection"
-        ],
-        "outcome": "failed",
-        "note": "time-based injection for SQL Server"
       },
       "198.51.100.105": {
         "label": "attack",
@@ -536,14 +688,6 @@
         ],
         "outcome": "unproven",
         "note": "body with an event handler"
-      },
-      "198.51.100.109": {
-        "label": "attack",
-        "types": [
-          "xss"
-        ],
-        "outcome": "unproven",
-        "note": "uncommon event handler"
       },
       "198.51.100.110": {
         "label": "attack",
@@ -620,6 +764,70 @@
         ],
         "outcome": "unproven",
         "note": "manual testing, step by step"
+      },
+      "198.51.100.131": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "triple-encoded payload"
+      },
+      "198.51.100.132": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "double-encoded script"
+      },
+      "198.51.100.133": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "conditional delay for SQL Server"
+      },
+      "198.51.100.134": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "uncommon event handler"
+      },
+      "198.51.100.135": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "subquery joined to a string"
+      },
+      "198.51.100.136": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "MySQL comment after a username"
+      },
+      "198.51.100.137": {
+        "label": "innocent",
+        "note": "parameter names starting with on"
+      },
+      "198.51.100.138": {
+        "label": "innocent",
+        "note": "question about SQL Server"
+      },
+      "198.51.100.139": {
+        "label": "innocent",
+        "note": "joke with a heart"
+      },
+      "198.51.100.140": {
+        "label": "innocent",
+        "note": "double-encoded percent sign"
       }
     }
   }

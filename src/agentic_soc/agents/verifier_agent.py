@@ -20,12 +20,14 @@ from pydantic import BaseModel, Field
 
 from ..engine.models import AgentState, Event, VerificationResult
 from ..utils.llm_client import get_llm
-from ..utils.parsers import find_signatures
+from ..utils.network import is_internal
+from ..utils.parsers import decode_url, find_signatures
 
 # What a person who mistypes or forgets a password can plausibly produce.
 _MAX_HUMAN_FAILURES = 10        # per username
 _MIN_HUMAN_SECONDS = 3          # typical time between two attempts
 _MAX_WRONG_USERNAMES = 1        # usernames that never got in
+_MAX_WRONG_BEFORE_LOGIN = 2     # the same, if the person did log in under another name
 
 # A service with an outdated password retries on a schedule.
 _MIN_SERVICE_FAILURES = 5
@@ -57,9 +59,19 @@ class TextReview(BaseModel):
     is_code: bool
 
 
-def _ssh_innocent_explanation(events: list[Event]) -> tuple[str, str] | None:
+def _ssh_innocent_explanation(events: list[Event], related_ips: list[str]) -> tuple[str, str] | None:
     """Turkish and English wording of the innocent explanation, or None."""
     failed = [e for e in events if e.action == "failed_password"]
+    internal = is_internal(events[0].source_ip)
+    if related_ips:
+        if internal and all(map(is_internal, related_ips)):
+            return (
+                f"Aynı kullanıcı adını {len(related_ips) + 1} iç ağ adresi deniyor; "
+                "parolası değişen ortak bir servis hesabı olabilir.",
+                f"{len(related_ips) + 1} internal addresses try the same username, which fits a shared service "
+                "account whose password was changed.",
+            )
+        return None  # one person does not use several addresses within an hour
     accepted = {e.username for e in events if e.action == "accepted"}
     failures = Counter(e.username for e in failed)
     wrong = failures.keys() - accepted
@@ -68,7 +80,7 @@ def _ssh_innocent_explanation(events: list[Event]) -> tuple[str, str] | None:
     typical = median(gaps) if gaps else None
 
     if (
-        len(wrong) <= _MAX_WRONG_USERNAMES
+        len(wrong) <= (_MAX_WRONG_BEFORE_LOGIN if accepted else _MAX_WRONG_USERNAMES)
         and max(failures.values(), default=0) <= _MAX_HUMAN_FAILURES
         and (typical is None or typical >= _MIN_HUMAN_SECONDS)
     ):
@@ -91,13 +103,24 @@ def _ssh_innocent_explanation(events: list[Event]) -> tuple[str, str] | None:
             f"One username is retried every {typical:.0f} seconds, which fits a service or scheduled job "
             "that still uses an old password.",
         )
+    if internal and len(failures) == 1:
+        return (
+            "İç ağdan tek bir kullanıcı adı deneniyor; parolası yanlış ayarlanmış bir otomasyon olabilir.",
+            "An internal address tries one single username, which fits automation with a wrong password.",
+        )
     return None
 
 
-def _verify_ssh(events: list[Event]) -> VerificationResult:
-    doubt = _ssh_innocent_explanation(events)
+def _verify_ssh(events: list[Event], related_ips: list[str]) -> VerificationResult:
+    doubt = _ssh_innocent_explanation(events, related_ips)
     if doubt:
         return VerificationResult(status="disputed", reason=doubt[0], reason_en=doubt[1])
+    if related_ips:
+        return VerificationResult(
+            status="confirmed",
+            reason=f"Aynı kullanıcı adını bir saat içinde {len(related_ips) + 1} farklı IP denedi: dağıtık saldırı.",
+            reason_en=f"{len(related_ips) + 1} addresses tried the same username within an hour: a distributed attack.",
+        )
     return VerificationResult(
         status="confirmed",
         reason="Denenen kullanıcı adları, deneme sayısı veya hız bir kullanıcı hatasıyla açıklanamaz.",
@@ -111,8 +134,8 @@ def _matching_texts(path: str) -> list[str]:
     their own, because inside a full URL the model judges the URL, not the value.
     """
     page, _, query = path.partition("?")
-    parts = [urllib.parse.unquote(page), *(value for _, value in urllib.parse.parse_qsl(query))]
-    return [p for p in parts if find_signatures(p)] or [urllib.parse.unquote_plus(path)]
+    parts = [decode_url(page), *(decode_url(value) for _, value in urllib.parse.parse_qsl(query))]
+    return [p for p in parts if find_signatures(p)] or [decode_url(path)]
 
 
 def _verify_web(events: list[Event]) -> VerificationResult:
@@ -145,7 +168,7 @@ def verify(state: AgentState) -> VerificationResult:
             reason_en="The rules flagged this address, but the investigator does not consider it an attack.",
         )
     own = [e for e in state.log_events if e.source_ip == state.event.source_ip]
-    return _verify_web(own) if state.event.target_service == "web" else _verify_ssh(own)
+    return _verify_web(own) if state.event.target_service == "web" else _verify_ssh(own, state.event.related_ips)
 
 
 def verifier_node(state: AgentState) -> AgentState:

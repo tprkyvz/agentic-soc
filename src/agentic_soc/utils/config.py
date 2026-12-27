@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     triage_malicious_threshold: int = Field(
         default=20, description="Kesin saldırı kabul için minimum başarısız giriş sayısı"
     )
+    triage_breakin_threshold: int = Field(
+        default=3, description="Failures before an accepted login that make an external address suspicious"
+    )
+    triage_campaign_ips: int = Field(
+        default=3, description="Addresses trying the same username within an hour that count as one attack"
+    )
     triage_time_window_seconds: int = Field(
         default=60, description="Olay gruplama zaman penceresi (saniye)"
     )

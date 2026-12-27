@@ -86,6 +86,10 @@ class SecurityEvent(BaseModel):
         default_factory=list,
         description="Senaryoya göre değişen gösterge listesi (SSH: denenen kullanıcı adları, web: eşleşen saldırı imzaları)",
     )
+    related_ips: list[str] = Field(
+        default_factory=list,
+        description="Other addresses that failed to log in with the same username within the same hour",
+    )
     time_window_seconds: int = Field(default=60, description="Gözlem zaman penceresi")
     raw_log_entries: list[LogEntry] = Field(default_factory=list, description="Kaynak ham loglar")
     summary: str = Field(default="", description="İnsan okunabilir kısa özet")

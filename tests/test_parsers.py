@@ -55,6 +55,9 @@ def test_missing_timestamp_is_none():
         ("/p?id=1'+OR+'1'='1", "quote_injection"),
         ("/login?user=admin'--&pass=x", "sql_comment_terminator"),
         ("/login?user=admin'--", "sql_comment_terminator"),
+        ("/p?id=1%2527%2520OR%25201%253D1", "boolean_tautology"),
+        ("/p?id=1%25252527%252520OR%2525201=1", "boolean_tautology"),
+        ("/p?id=1;WAITFOR+DELAY+'0:0:5'", "sleep_benchmark"),
     ],
 )
 def test_sqli_signatures(path, signature):
@@ -63,12 +66,12 @@ def test_sqli_signatures(path, signature):
     assert signature in event.signatures
 
 
-@pytest.mark.parametrize("path", ["/c?n=<script>alert(1)</script>", "/c?n=%3Cscript%3Ealert(1)", "/c?u=javascript:x"])
+@pytest.mark.parametrize("path", ["/c?n=<script>alert(1)</script>", "/c?n=%3Cscript%3Ealert(1)", "/c?u=javascript:x", "/c?n=<details+open+ontoggle=x>", "/c?n=%253Cscript%253E"])
 def test_xss(path):
     assert web(path).action == "xss_attempt"
 
 
-@pytest.mark.parametrize("path", ["/", "/search?q=coffee+maker", "/p?id=7", "/a--b", "/search?q=rock+and+roll"])
+@pytest.mark.parametrize("path", ["/", "/search?q=coffee+maker", "/p?id=7", "/a--b", "/search?q=rock+and+roll", "/s?online=1&once=true"])
 def test_benign_web(path):
     event = web(path, 200)
     assert (event.action, event.signatures) == ("benign", [])

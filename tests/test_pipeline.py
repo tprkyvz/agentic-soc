@@ -67,6 +67,50 @@ def test_similar_ips_are_not_mixed():
     }
 
 
+def ssh_events(*attempts):
+    """attempts: (clock, ip, username, accepted)"""
+    lines = [
+        f"Dec 07 {clock} srv sshd[1]: {'Accepted' if accepted else 'Failed'} password for {user} from {ip} port 1 ssh2"
+        for clock, ip, user, accepted in attempts
+    ]
+    parse_lines, group = _scenario("ssh")
+    return {e.source_ip: e for e in group(parse_lines(lines))}
+
+
+def threat(event):
+    return triage_node(AgentState(event=event)).triage_result.threat_level.value
+
+
+def test_distributed_attack_is_suspicious():
+    events = ssh_events(*[(f"12:0{i}:00", f"203.0.113.{i}", "root", False) for i in range(1, 5)])
+    assert events["203.0.113.1"].related_ips == ["203.0.113.2", "203.0.113.3", "203.0.113.4"]
+    assert {threat(e) for e in events.values()} == {"suspicious"}
+
+
+@pytest.mark.parametrize(
+    "attempts",
+    [
+        [("12:00:00", "203.0.113.1", "root", False), ("12:01:00", "203.0.113.2", "root", False)],
+        [(f"1{i}:00:00", f"203.0.113.{i}", "root", False) for i in range(0, 6, 2)],
+        [(f"12:0{i}:00", f"203.0.113.{i}", f"user{i}", False) for i in range(5)],
+        [(f"12:0{i}:{s}", f"203.0.113.{i}", "shared", s == "30") for i in range(4) for s in ("00", "30")],
+    ],
+    ids=["too few addresses", "hours apart", "different usernames", "all of them logged in"],
+)
+def test_not_a_distributed_attack(attempts):
+    events = ssh_events(*attempts)
+    assert all(e.related_ips == [] and threat(e) == "benign" for e in events.values())
+
+
+@pytest.mark.parametrize(
+    "ip, failures, level",
+    [("203.0.113.1", 3, "suspicious"), ("203.0.113.1", 2, "benign"), ("10.0.0.1", 3, "benign")],
+)
+def test_login_after_a_few_failures(ip, failures, level):
+    events = ssh_events(*[(f"12:00:0{i}", ip, "root", i == failures) for i in range(failures + 1)])
+    assert threat(events[ip]) == level
+
+
 @pytest.mark.parametrize("log_type", ["ssh", "web"])
 def test_no_relevant_lines(log_type):
     assert analyze_log_text("nothing to see here", log_type=log_type) == []

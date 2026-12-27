@@ -292,3 +292,38 @@ Dec 07 10:48:00 srv2 sshd[1076]: Failed password for invalid user admin from 192
 Dec 07 10:48:30 srv2 sshd[1077]: Failed password for invalid user www from 192.0.2.65 port 51282 ssh2
 Dec 07 10:49:00 srv2 sshd[1078]: Failed password for invalid user admin from 192.0.2.65 port 35560 ssh2
 Dec 07 10:49:30 srv2 sshd[1079]: Failed password for invalid user www from 192.0.2.65 port 52629 ssh2
+Dec 15 07:50:26 gw01 sshd[3020]: Failed password for root from 203.0.113.23 port 56637 ssh2
+Dec 15 07:50:29 gw01 sshd[3021]: Failed password for root from 203.0.113.23 port 55225 ssh2
+Dec 15 07:50:32 gw01 sshd[3022]: Failed password for root from 203.0.113.23 port 33685 ssh2
+Dec 15 07:50:35 gw01 sshd[3023]: Failed password for root from 203.0.113.23 port 38537 ssh2
+Dec 15 07:50:38 gw01 sshd[3024]: Accepted password for root from 203.0.113.23 port 51746 ssh2
+Dec 15 07:50:45 gw01 sshd[3025]: Failed password for root from 203.0.113.24 port 36469 ssh2
+Dec 15 07:50:52 gw01 sshd[3026]: Failed password for root from 203.0.113.25 port 43529 ssh2
+Dec 15 07:50:59 gw01 sshd[3027]: Failed password for root from 203.0.113.26 port 40923 ssh2
+Dec 15 07:51:06 gw01 sshd[3028]: Failed password for root from 203.0.113.24 port 55220 ssh2
+Dec 15 07:51:13 gw01 sshd[3029]: Failed password for root from 203.0.113.25 port 44817 ssh2
+Dec 15 07:51:20 gw01 sshd[3030]: Failed password for root from 203.0.113.26 port 45028 ssh2
+Dec 15 07:51:27 gw01 sshd[3031]: Failed password for root from 203.0.113.24 port 35531 ssh2
+Dec 15 07:51:34 gw01 sshd[3032]: Failed password for root from 203.0.113.25 port 32145 ssh2
+Dec 15 07:51:41 gw01 sshd[3033]: Failed password for root from 203.0.113.26 port 45906 ssh2
+Dec 15 09:19:05 gw01 sshd[3163]: Failed password for deploy from 10.20.0.14 port 41601 ssh2
+Dec 15 09:19:06 gw01 sshd[3164]: Failed password for deploy from 10.20.0.14 port 45647 ssh2
+Dec 15 09:19:07 gw01 sshd[3165]: Failed password for deploy from 10.20.0.14 port 56655 ssh2
+Dec 15 09:19:08 gw01 sshd[3166]: Failed password for deploy from 10.20.0.14 port 57531 ssh2
+Dec 15 09:19:09 gw01 sshd[3167]: Failed password for deploy from 10.20.0.14 port 35345 ssh2
+Dec 15 09:19:10 gw01 sshd[3168]: Failed password for deploy from 10.20.0.14 port 58805 ssh2
+Dec 15 09:19:11 gw01 sshd[3169]: Failed password for deploy from 10.20.0.14 port 51574 ssh2
+Dec 15 09:19:12 gw01 sshd[3170]: Failed password for deploy from 10.20.0.14 port 53236 ssh2
+Dec 15 09:19:13 gw01 sshd[3171]: Failed password for deploy from 10.20.0.14 port 35404 ssh2
+Dec 15 09:19:14 gw01 sshd[3172]: Failed password for deploy from 10.20.0.14 port 32409 ssh2
+Dec 15 09:19:15 gw01 sshd[3173]: Failed password for deploy from 10.20.0.14 port 42560 ssh2
+Dec 15 09:19:16 gw01 sshd[3174]: Failed password for deploy from 10.20.0.14 port 56226 ssh2
+Dec 15 09:19:46 gw01 sshd[3175]: Accepted password for deploy from 10.20.0.14 port 52624 ssh2
+Dec 15 09:24:23 gw01 sshd[3199]: Failed password for invalid user ozan from 10.20.0.17 port 37177 ssh2
+Dec 15 09:24:40 gw01 sshd[3200]: Failed password for invalid user ozan.k from 10.20.0.17 port 34139 ssh2
+Dec 15 09:24:58 gw01 sshd[3201]: Failed password for invalid user ozan from 10.20.0.17 port 35503 ssh2
+Dec 15 09:25:24 gw01 sshd[3202]: Failed password for invalid user ozan.k from 10.20.0.17 port 35669 ssh2
+Dec 15 09:25:37 gw01 sshd[3203]: Failed password for invalid user ozan from 10.20.0.17 port 41566 ssh2
+Dec 15 09:25:45 gw01 sshd[3204]: Failed password for invalid user ozan.k from 10.20.0.17 port 54278 ssh2
+Dec 15 09:26:02 gw01 sshd[3205]: Failed password for invalid user ozan from 10.20.0.17 port 46325 ssh2
+Dec 15 09:26:17 gw01 sshd[3206]: Accepted password for okaya from 10.20.0.17 port 52629 ssh2

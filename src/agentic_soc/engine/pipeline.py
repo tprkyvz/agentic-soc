@@ -25,6 +25,8 @@ from ..utils.parsers import parse_ssh_line, parse_ssh_lines, parse_web_line, par
 
 console = Console()
 
+_CAMPAIGN_WINDOW = timedelta(hours=1)
+
 
 # ---------------------------------------------------------------------------
 # Olay oluşturma: Birden fazla ham log → tek SecurityEvent
@@ -35,6 +37,30 @@ def _to_log_entries(events: list[Event], source_type: LogSource) -> list[LogEntr
         LogEntry(source=e.source, raw_log=e.raw, log_source_type=source_type, line_no=e.line_no)
         for e in events
     ]
+
+
+def _campaigns(events: list[Event]) -> dict[str, list[str]]:
+    """
+    Distributed attacks: source IP → the other addresses that failed with the same
+    username within an hour. Addresses that did log in with that username are left
+    out, so colleagues who share an account are not reported.
+    """
+    accepted = {(e.source_ip, e.username) for e in events if e.action == "accepted"}
+    by_username: dict[str, list[Event]] = defaultdict(list)
+    for e in events:
+        if e.action == "failed_password" and e.source_ip and (e.source_ip, e.username) not in accepted:
+            by_username[e.username].append(e)
+
+    related: dict[str, set[str]] = defaultdict(set)
+    for failures in by_username.values():
+        for e in failures:
+            # Lines without a timestamp come from a live stream and are recent.
+            related[e.source_ip] |= {
+                other.source_ip for other in failures
+                if not (e.timestamp and other.timestamp)
+                or abs(e.timestamp - other.timestamp) <= _CAMPAIGN_WINDOW
+            }
+    return {ip: sorted(ips - {ip}) for ip, ips in related.items() if len(ips) >= settings.triage_campaign_ips}
 
 
 def _group_ssh_events(
@@ -49,6 +75,7 @@ def _group_ssh_events(
     for ev in parsed_events:
         if ev.action != "other":
             by_ip[ev.source_ip or "unknown"].append(ev)
+    campaigns = _campaigns(parsed_events)
 
     security_events = []
     for ip, events in by_ip.items():
@@ -69,6 +96,7 @@ def _group_ssh_events(
                 failed_attempts=failed,
                 successful_attempts=success,
                 indicators=usernames,
+                related_ips=campaigns.get(ip, []),
                 time_window_seconds=settings.triage_time_window_seconds,
                 raw_log_entries=_to_log_entries(events, source_type),
                 summary=summary,

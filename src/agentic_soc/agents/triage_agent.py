@@ -11,6 +11,7 @@ SSH dalı davranışı değiştirmeden korunur, web dalı kendi eşiklerine gör
 
 from ..engine.models import AgentState, SecurityEvent, ThreatLevel, TriageResult
 from ..utils.config import settings
+from ..utils.network import is_internal
 
 
 def _triage_ssh(event: SecurityEvent) -> TriageResult:
@@ -19,6 +20,8 @@ def _triage_ssh(event: SecurityEvent) -> TriageResult:
     - failed_attempts >= MALICIOUS_THRESHOLD  → MALICIOUS
     - failed_attempts >= SUSPICIOUS_THRESHOLD → SUSPICIOUS
     - successful_attempts > 0 (önceki başarısız)→ MALICIOUS (brute-force başarılı)
+    - several addresses try the same username → SUSPICIOUS (distributed attack)
+    - external address gets in after a few failures → SUSPICIOUS
     - diğer                                   → BENIGN
     """
     failed = event.failed_attempts
@@ -60,6 +63,25 @@ def _triage_ssh(event: SecurityEvent) -> TriageResult:
                 f"Denenen kullanıcılar: {', '.join(event.indicators[:3])}"
             ),
             confidence=0.75,
+        )
+
+    if event.related_ips:
+        return TriageResult(
+            threat_level=ThreatLevel.SUSPICIOUS,
+            reason=(
+                f"Bu IP yalnızca {failed} kez denedi, ama aynı kullanıcı adını bir saat içinde "
+                f"{len(event.related_ips)} IP daha denedi: dağıtık saldırı olabilir. Kaynak IP: {event.source_ip}"
+            ),
+            confidence=0.70,
+        )
+
+    if success > 0 and failed >= settings.triage_breakin_threshold and not is_internal(event.source_ip):
+        return TriageResult(
+            threat_level=ThreatLevel.SUSPICIOUS,
+            reason=(
+                f"Dış IP, {failed} başarısız denemeden sonra giriş yaptı. Kaynak IP: {event.source_ip}"
+            ),
+            confidence=0.60,
         )
 
     return TriageResult(

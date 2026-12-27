@@ -6,9 +6,8 @@ overwriting an nginx config and removing the root password. Commands here only
 read logs or add a firewall rule that can be deleted again.
 """
 
-import ipaddress
-
 from ..engine.models import MitigationResult
+from ..utils.network import is_internal, parse_ip
 
 MITRE = {
     "brute_force": ("T1110.001", "Brute Force: Password Guessing"),
@@ -38,11 +37,6 @@ _MOTIVES = {
     ),
 }
 _DEFAULT_MOTIVE = ("Loglardan belirlenemedi.", "Loglardan belirlenemedi.")
-
-_INTERNAL_NETWORKS = [
-    ipaddress.ip_network(n)
-    for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "fc00::/7", "::1/128")
-]
 
 _SSH_HARDENING = [
     "fail2ban kur ve SSH için etkinleştir",
@@ -80,16 +74,6 @@ def motive(attack_type: str) -> tuple[str, str]:
     return _MOTIVES.get(attack_type, _DEFAULT_MOTIVE)
 
 
-def _valid_ip(source_ip: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
-    """The source field comes from the log, so it must be a real address before it enters a command."""
-    try:
-        ip = ipaddress.ip_address(source_ip or "")
-    except ValueError:
-        return None
-    # A zone ID ("fe80::1%...") is free text.
-    return None if getattr(ip, "scope_id", None) else ip
-
-
 def _commands(service: str, ip, block: bool) -> list[str]:
     if ip is None:
         return []
@@ -107,7 +91,7 @@ def _commands(service: str, ip, block: bool) -> list[str]:
 
 def actions(service: str, attack_type: str, outcome: str, confirmed: bool, source_ip: str | None) -> MitigationResult:
     """Actions for a case. An unconfirmed case gets checks only: nothing that would lock out an innocent person."""
-    ip = _valid_ip(source_ip)
+    ip = parse_ip(source_ip)  # comes from the log, so it must be a real address
     name = str(ip) if ip else "kaynak"
 
     if not confirmed:
@@ -132,7 +116,7 @@ def actions(service: str, attack_type: str, outcome: str, confirmed: bool, sourc
         )
 
     immediate = [f"{name} adresini güvenlik duvarında engelle"]
-    if ip and any(ip in network for network in _INTERNAL_NETWORKS):
+    if is_internal(source_ip):
         immediate.append("Bu bir iç ağ adresi: cihazı bul ve ele geçirilmiş olabileceğini varsay")
 
     if service == "ssh":
