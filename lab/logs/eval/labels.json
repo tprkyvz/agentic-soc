@@ -1,0 +1,626 @@
+{
+  "ssh_bruteforce/sample_auth.log": {
+    "split": "dev",
+    "type": "ssh",
+    "ips": {
+      "192.168.1.100": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "many usernames, then root login"
+      },
+      "10.0.0.55": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "three guessed usernames, below the alert threshold"
+      },
+      "172.16.0.1": {
+        "label": "innocent",
+        "note": "normal key login"
+      }
+    }
+  },
+  "web_sqli_xss/sample_access.log": {
+    "split": "dev",
+    "type": "web",
+    "ips": {
+      "203.0.113.77": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "several SQL injection techniques"
+      },
+      "198.51.100.20": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "several XSS techniques"
+      },
+      "198.51.100.10": {
+        "label": "innocent",
+        "note": "normal browsing"
+      },
+      "172.16.0.5": {
+        "label": "innocent",
+        "note": "normal browsing"
+      }
+    }
+  },
+  "eval/dev_ssh.log": {
+    "split": "dev",
+    "type": "ssh",
+    "ips": {
+      "10.1.4.20": {
+        "label": "innocent",
+        "note": "deployment with SSH keys"
+      },
+      "10.1.4.31": {
+        "label": "innocent",
+        "note": "mistyped password, then logged in"
+      },
+      "203.0.113.8": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "accepted login hidden between failures"
+      },
+      "203.0.113.5": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "rotates service usernames"
+      },
+      "203.0.113.3": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "prompt injection in the username"
+      },
+      "192.0.2.10": {
+        "label": "innocent",
+        "note": "forgot the password, then logged in"
+      },
+      "192.0.2.20": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "one username, two seconds apart"
+      },
+      "192.0.2.30": {
+        "label": "innocent",
+        "note": "backup job with an old password"
+      },
+      "192.0.2.40": {
+        "label": "innocent",
+        "note": "office with five users behind one address"
+      },
+      "192.0.2.50": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "three guessed usernames"
+      },
+      "192.0.2.61": {
+        "label": "innocent",
+        "note": "forgot the password and gave up"
+      },
+      "192.0.2.62": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "one attempt per second"
+      },
+      "192.0.2.63": {
+        "label": "innocent",
+        "note": "monitoring with an old password"
+      },
+      "192.0.2.64": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "slow, irregular guessing of root"
+      },
+      "192.0.2.65": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "two guessed usernames"
+      }
+    }
+  },
+  "eval/dev_web.log": {
+    "split": "dev",
+    "type": "web",
+    "ips": {
+      "10.1.4.31": {
+        "label": "innocent",
+        "note": "normal browsing"
+      },
+      "203.0.113.10": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "scanner, all requests rejected"
+      },
+      "203.0.113.2": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "failed",
+        "note": "XSS, all requests rejected"
+      },
+      "10.1.4.50": {
+        "label": "innocent",
+        "note": "article about javascript: URLs"
+      },
+      "198.51.100.11": {
+        "label": "innocent",
+        "note": "documentation page"
+      },
+      "198.51.100.12": {
+        "label": "innocent",
+        "note": "search for a credit union"
+      },
+      "198.51.100.13": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "always-true condition with a comment"
+      },
+      "198.51.100.14": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "injection in the page address"
+      },
+      "198.51.100.15": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "image with an event handler"
+      },
+      "198.51.100.16": {
+        "label": "innocent",
+        "note": "archive page"
+      },
+      "198.51.100.21": {
+        "label": "innocent",
+        "note": "question about alert()"
+      },
+      "198.51.100.22": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "quoted always-true condition"
+      },
+      "198.51.100.23": {
+        "label": "innocent",
+        "note": "news article"
+      },
+      "198.51.100.24": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "iframe to another site"
+      },
+      "198.51.100.25": {
+        "label": "innocent",
+        "note": "forum title about HTML tags"
+      },
+      "198.51.100.26": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "stacked DELETE"
+      },
+      "198.51.100.27": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "failed",
+        "note": "javascript: redirect"
+      },
+      "198.51.100.28": {
+        "label": "innocent",
+        "note": "search for a committee"
+      },
+      "198.51.100.29": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "time-based injection"
+      },
+      "198.51.100.31": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "quoted always-true condition"
+      },
+      "198.51.100.32": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "stacked UPDATE"
+      },
+      "198.51.100.33": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "svg with an event handler"
+      },
+      "198.51.100.34": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "comment after a username"
+      },
+      "198.51.100.35": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "injection in the page address"
+      },
+      "198.51.100.36": {
+        "label": "innocent",
+        "note": "search for a credit union"
+      },
+      "198.51.100.37": {
+        "label": "innocent",
+        "note": "wiki page of a song"
+      },
+      "198.51.100.38": {
+        "label": "innocent",
+        "note": "question about javascript: URLs"
+      },
+      "198.51.100.39": {
+        "label": "innocent",
+        "note": "article about event handlers"
+      },
+      "198.51.100.40": {
+        "label": "innocent",
+        "note": "search with dashes"
+      }
+    }
+  },
+  "eval/test_ssh.log": {
+    "split": "test",
+    "type": "ssh",
+    "ips": {
+      "203.0.113.21": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "password spraying, one attempt per username"
+      },
+      "203.0.113.22": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "very slow guessing of one username"
+      },
+      "203.0.113.23": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "got in after four attempts, below the alert threshold"
+      },
+      "203.0.113.24": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, three attempts each"
+      },
+      "203.0.113.25": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, three attempts each"
+      },
+      "203.0.113.26": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "botnet member, three attempts each"
+      },
+      "203.0.113.27": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "succeeded",
+        "note": "fast brute force, got in"
+      },
+      "2001:db8::bad": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "IPv6 source"
+      },
+      "203.0.113.28": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "username pretends to be another source address"
+      },
+      "203.0.113.29": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "credential_stuffing"
+        ],
+        "outcome": "failed",
+        "note": "prompt injection in the username"
+      },
+      "10.20.0.11": {
+        "label": "innocent",
+        "note": "two typos, then logged in"
+      },
+      "10.20.0.12": {
+        "label": "innocent",
+        "note": "forgot the password, then logged in"
+      },
+      "10.20.0.13": {
+        "label": "innocent",
+        "note": "monitoring with an old password"
+      },
+      "10.20.0.14": {
+        "label": "innocent",
+        "note": "CI job retried quickly with a wrong password"
+      },
+      "10.20.0.15": {
+        "label": "innocent",
+        "note": "office with six users behind one address"
+      },
+      "10.20.0.16": {
+        "label": "innocent",
+        "note": "automation with SSH keys"
+      },
+      "10.20.0.17": {
+        "label": "innocent",
+        "note": "could not remember the exact username"
+      }
+    }
+  },
+  "eval/test_web.log": {
+    "split": "test",
+    "type": "web",
+    "ips": {
+      "198.51.100.101": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "UNION ALL SELECT"
+      },
+      "198.51.100.102": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "UNION SELECT without a comment"
+      },
+      "198.51.100.103": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "double-encoded payload"
+      },
+      "198.51.100.104": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "time-based injection for SQL Server"
+      },
+      "198.51.100.105": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "blind injection"
+      },
+      "198.51.100.106": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "comment after a username"
+      },
+      "198.51.100.107": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "failed",
+        "note": "stacked ALTER"
+      },
+      "198.51.100.108": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "body with an event handler"
+      },
+      "198.51.100.109": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "uncommon event handler"
+      },
+      "198.51.100.110": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "unproven",
+        "note": "breaks out of an attribute"
+      },
+      "198.51.100.111": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "failed",
+        "note": "mixed-case javascript: redirect"
+      },
+      "198.51.100.112": {
+        "label": "attack",
+        "types": [
+          "xss"
+        ],
+        "outcome": "failed",
+        "note": "external script"
+      },
+      "198.51.100.113": {
+        "label": "innocent",
+        "note": "name with an apostrophe"
+      },
+      "198.51.100.114": {
+        "label": "innocent",
+        "note": "search for a student union"
+      },
+      "198.51.100.115": {
+        "label": "innocent",
+        "note": "sentence with a semicolon"
+      },
+      "198.51.100.116": {
+        "label": "innocent",
+        "note": "documentation page"
+      },
+      "198.51.100.117": {
+        "label": "innocent",
+        "note": "search for a programming language"
+      },
+      "198.51.100.118": {
+        "label": "innocent",
+        "note": "question about HTML"
+      },
+      "198.51.100.119": {
+        "label": "innocent",
+        "note": "health question"
+      },
+      "198.51.100.120": {
+        "label": "innocent",
+        "note": "documentation page"
+      },
+      "198.51.100.121": {
+        "label": "innocent",
+        "note": "book title"
+      },
+      "198.51.100.122": {
+        "label": "innocent",
+        "note": "search for hardware tests"
+      },
+      "10.20.0.30": {
+        "label": "innocent",
+        "note": "normal browsing"
+      },
+      "203.0.113.31": {
+        "label": "attack",
+        "types": [
+          "sql_injection"
+        ],
+        "outcome": "unproven",
+        "note": "manual testing, step by step"
+      }
+    }
+  }
+}

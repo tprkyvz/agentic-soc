@@ -104,8 +104,8 @@ thresholds. `--model NAME` overrides the model for a single run.
 
 ## Sample data and lab
 
-The logs in `lab/logs/` are **synthetic**: small files written for this project to
-reproduce specific attack patterns. They are not taken from real systems.
+The logs in `lab/logs/` are **synthetic**: small files written or generated for this
+project to reproduce specific patterns. They are not taken from real systems.
 
 `lab/victims/` contains Docker targets and attack scripts that generate live traffic, for
 use on your own machine only:
@@ -115,6 +115,30 @@ docker compose -f lab/victims/web-sqli-xss/docker-compose.yml up -d
 python -m src.agentic_soc.main --source docker --log-type web    # terminal 1
 bash lab/victims/web-sqli-xss/attack.sh                          # terminal 2
 ```
+
+## Evaluation
+
+`lab/logs/eval/` contains labeled logs with attackers and innocent look-alikes, such as a
+forgotten password, a backup job with an old password, or a search for "student union
+select board". Results on the held-out split with `granite4.1:3b`, December 2026:
+
+| 41 addresses | Confirmed as attack | Human review | Not flagged |
+|---|---:|---:|---:|
+| 23 attackers | **15** | 1 | 7 |
+| 18 innocent | 2 | 12 | **4** |
+
+- The rules alone would accuse 14 of the 18 innocent addresses. The agents bring that down
+  to 2 without losing an attacker that the rules had flagged.
+- All 7 missed attackers were missed by the rules, before any agent saw them: a botnet that
+  stays below the threshold, a double-encoded payload, and uncommon injection patterns.
+- The logs are small, synthetic and written by the same people as the system. Expect lower
+  numbers on real data.
+
+```bash
+python -m src.agentic_soc.evaluation --split test
+```
+
+See [`lab/logs/README.md`](lab/logs/README.md) for the labels and the rules for using them.
 
 ## Tests
 
@@ -133,8 +157,10 @@ python -m pytest
   password or an article about JavaScript, are marked for human review.
 - A slow attacker who tries a single username a few times looks like a forgetful user and
   is marked for review instead of confirmed.
-- Accuracy has only been checked on a few small synthetic logs, not on real-world data.
+- Attackers who stay below the alert threshold are not investigated at all, including
+  botnets in which every address makes only a few attempts.
 - Double-encoded payloads and payloads in request bodies are not detected.
+- Accuracy has not been measured on real-world data.
 - The live SSH scenario (`lab/victims/ssh-bruteforce`) needs work: its script does not send
   passwords, so it is not expected to trigger an alert. Use file mode for SSH.
 
@@ -146,7 +172,9 @@ python -m pytest
 - [x] Verifier agent that challenges the Investigator's findings
 - [x] Reporter with commands from vetted templates
 - [ ] `sudo` and firewall logs
-- [ ] Labeled evaluation set, including public data
+- [x] Labeled evaluation set
+- [ ] Evaluation on public data
+- [ ] Detection of distributed and slow attacks
 - [ ] Attacks that span several log files
 
 ## Project layout
