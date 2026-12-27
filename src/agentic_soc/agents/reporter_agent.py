@@ -34,6 +34,10 @@ _OUTCOMES = {
     "failed": "every attempt was rejected",
     "unproven": "some requests were answered with HTTP 200, which does not prove that they had an effect",
 }
+_SERVICE_OUTCOMES = {
+    ("sudo", "succeeded"): "at least one suspicious command was executed",
+    ("firewall", "unproven"): "some connections were allowed, so the source knows about reachable services",
+}
 
 
 def _when(event: Event) -> str:
@@ -41,26 +45,38 @@ def _when(event: Event) -> str:
     return f"{clock}satır {event.line_no}"
 
 
+# service: (is this line part of the incident?, did it get through?, labels for first, first passed and last line)
+_MOMENTS = {
+    "ssh": (lambda e: True, lambda e: e.action == "accepted", ("İlk deneme", "Kabul edilen ilk giriş", "Son kayıt")),
+    "web": (
+        lambda e: e.signatures, lambda e: e.details["status_code"] == 200,
+        ("İlk şüpheli istek", "HTTP 200 dönen ilk şüpheli istek", "Son şüpheli istek"),
+    ),
+    "sudo": (
+        lambda e: e.signatures or e.action != "sudo_command", lambda e: e.action == "sudo_command",
+        ("İlk şüpheli kayıt", "Çalışan ilk şüpheli komut", "Son şüpheli kayıt"),
+    ),
+    "firewall": (
+        lambda e: True, lambda e: e.action == "allowed",
+        ("İlk bağlantı denemesi", "İzin verilen ilk bağlantı", "Son bağlantı denemesi"),
+    ),
+}
+
+
 def _timeline(state: AgentState) -> list[str]:
     """The moments that matter, in order, each with its log line."""
-    web = state.event.target_service == "web"
-    own = [e for e in state.log_events if e.source_ip == state.event.source_ip]
-    if web:
-        own = [e for e in own if e.signatures]
-        passed = [e for e in own if e.details["status_code"] == 200]
-        passed_label = "HTTP 200 dönen ilk şüpheli istek"
-    else:
-        passed = [e for e in own if e.action == "accepted"]
-        passed_label = "Kabul edilen ilk giriş"
+    belongs, passed, (first_label, passed_label, last_label) = _MOMENTS[state.event.target_service]
+    own = [e for e in state.own_events() if belongs(e)]
     if not own:
         return []
+    first_passed = next((e for e in own if passed(e)), None)
 
-    moments = [(own[0], "İlk şüpheli istek" if web else "İlk deneme")]
-    if passed and passed[0] is not own[0]:
-        moments.append((passed[0], passed_label))
+    moments = [(own[0], first_label)]
+    if first_passed and first_passed is not own[0]:
+        moments.append((first_passed, passed_label))
     if own[-1] not in [event for event, _ in moments]:
-        moments.append((own[-1], "Son şüpheli istek" if web else "Son kayıt"))
-    return [f"{_when(event)}: {label}" for event, label in sorted(moments, key=lambda m: m[0].line_no)]
+        moments.append((own[-1], last_label))
+    return [f"{_when(event)}: {label}" for event, label in moments]
 
 
 def _attack_type(state: AgentState) -> str:
@@ -68,8 +84,9 @@ def _attack_type(state: AgentState) -> str:
     investigation = state.investigation_result
     if investigation and investigation.verdict == "attack":
         return investigation.attack_type
-    if state.event.target_service == "ssh":
-        return "brute_force"
+    by_rule = {"ssh": "brute_force", "sudo": "privilege_escalation", "firewall": "port_scan"}
+    if state.event.target_service in by_rule:
+        return by_rule[state.event.target_service]
     return "xss" if all(i.startswith("xss") for i in state.event.indicators) else "sql_injection"
 
 
@@ -80,6 +97,16 @@ def _facts(state: AgentState, status: str, attack_type: str) -> str:
             f"{event.failed_attempts + event.successful_attempts} suspicious web requests, "
             f"{event.successful_attempts} of them answered with HTTP 200"
         )
+    elif event.target_service == "sudo":
+        counts = (
+            f"{event.failed_attempts} refused sudo or su attempts, {event.successful_attempts} suspicious commands "
+            f"executed as another user ({', '.join(event.indicators) or 'no signatures'})"
+        )
+    elif event.target_service == "firewall":
+        counts = (
+            f"{event.failed_attempts} blocked and {event.successful_attempts} allowed connection attempts "
+            f"to {len(event.indicators)} different targets"
+        )
     else:
         counts = (
             f"{event.failed_attempts} failed and {event.successful_attempts} accepted SSH logins, "
@@ -89,12 +116,13 @@ def _facts(state: AgentState, status: str, attack_type: str) -> str:
             counts += f"; {len(event.related_ips)} other addresses tried the same username within an hour"
     lines = [
         f"Status: {_STATUS[status]}",
-        f"Source IP: {event.source_ip}",
+        f"{'Source IP' if event.source_ip else 'Local account'}: {event.suspect}",
         f"Activity: {counts}",
         f"Suspected attack type: {attack_type.replace('_', ' ')}",
     ]
     if status == "confirmed":
-        lines.append(f"Outcome: {_OUTCOMES[state.investigation_result.outcome]}")
+        outcome = state.investigation_result.outcome
+        lines.append(f"Outcome: {_SERVICE_OUTCOMES.get((event.target_service, outcome), _OUTCOMES[outcome])}")
     if state.verification_result:
         lines.append(f"Reason for the status: {state.verification_result.reason_en}")
     return "\n".join(lines)
@@ -107,7 +135,7 @@ def _numbers(text: str) -> set[str]:
 def _fixed_summary(state: AgentState, status: str) -> str:
     event = state.event
     counts = (
-        f"{event.source_ip} adresinden {event.failed_attempts} başarısız veya engellenen, "
+        f"{event.suspect}: {event.failed_attempts} başarısız veya engellenen, "
         f"{event.successful_attempts} kabul edilen işlem görüldü."
     )
     if status == "confirmed":
@@ -153,6 +181,6 @@ def reporter_node(state: AgentState) -> AgentState:
         potential_impact=impact,
         timeline=_timeline(state),
     )
-    state.mitigation_result = playbooks.actions(service, attack_type, outcome, confirmed, state.event.source_ip)
+    state.mitigation_result = playbooks.actions(service, attack_type, outcome, confirmed, state.event.suspect)
     state.processing_completed = True
     return state

@@ -2,7 +2,7 @@
   "ssh_bruteforce/sample_auth.log": {
     "split": "dev",
     "type": "ssh",
-    "ips": {
+    "suspects": {
       "192.168.1.100": {
         "label": "attack",
         "types": [
@@ -30,7 +30,7 @@
   "web_sqli_xss/sample_access.log": {
     "split": "dev",
     "type": "web",
-    "ips": {
+    "suspects": {
       "203.0.113.77": {
         "label": "attack",
         "types": [
@@ -60,7 +60,7 @@
   "eval/dev_ssh.log": {
     "split": "dev",
     "type": "ssh",
-    "ips": {
+    "suspects": {
       "10.1.4.20": {
         "label": "innocent",
         "note": "deployment with SSH keys"
@@ -210,7 +210,7 @@
   "eval/dev_web.log": {
     "split": "dev",
     "type": "web",
-    "ips": {
+    "suspects": {
       "10.1.4.31": {
         "label": "innocent",
         "note": "normal browsing"
@@ -416,7 +416,7 @@
   "eval/test_ssh.log": {
     "split": "test",
     "type": "ssh",
-    "ips": {
+    "suspects": {
       "203.0.113.21": {
         "label": "attack",
         "types": [
@@ -640,7 +640,7 @@
   "eval/test_web.log": {
     "split": "test",
     "type": "web",
-    "ips": {
+    "suspects": {
       "198.51.100.101": {
         "label": "attack",
         "types": [
@@ -828,6 +828,362 @@
       "198.51.100.140": {
         "label": "innocent",
         "note": "double-encoded percent sign"
+      }
+    }
+  },
+  "sudo_privesc/sample_auth.log": {
+    "split": "dev",
+    "type": "sudo",
+    "suspects": {
+      "admin": {
+        "label": "innocent",
+        "note": "package updates and a service restart"
+      },
+      "ayse": {
+        "label": "innocent",
+        "note": "one typo, then installed a package"
+      },
+      "www-data": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "web server account opens a root shell"
+      }
+    }
+  },
+  "firewall_portscan/sample_ufw.log": {
+    "split": "dev",
+    "type": "firewall",
+    "suspects": {
+      "203.0.113.90": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "fast scan of common ports"
+      },
+      "203.0.113.91": {
+        "label": "innocent",
+        "note": "background noise, one port"
+      },
+      "192.168.1.1": {
+        "label": "innocent",
+        "note": "multicast announcements"
+      }
+    }
+  },
+  "eval/dev_sudo.log": {
+    "split": "dev",
+    "type": "sudo",
+    "suspects": {
+      "ops1": {
+        "label": "innocent",
+        "note": "onboards a colleague"
+      },
+      "ops2": {
+        "label": "innocent",
+        "note": "changes the fail2ban configuration"
+      },
+      "kemal": {
+        "label": "innocent",
+        "note": "mistyped the password six times"
+      },
+      "backup": {
+        "label": "innocent",
+        "note": "backup job"
+      },
+      "dev1": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "root shell from vim"
+      },
+      "dev2": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "root shell from python"
+      },
+      "app": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "reverse shell"
+      },
+      "jenkins": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "failed",
+        "note": "guesses the sudo password"
+      },
+      "intern": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "reads password hashes, extends sudoers, stops auditing"
+      },
+      "guest1": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "failed",
+        "note": "refused attempts to become root"
+      }
+    }
+  },
+  "eval/dev_firewall.log": {
+    "split": "dev",
+    "type": "firewall",
+    "suspects": {
+      "203.0.113.70": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "one port on many hosts"
+      },
+      "203.0.113.71": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "slow scan"
+      },
+      "203.0.113.72": {
+        "label": "innocent",
+        "note": "late replies from a web server"
+      },
+      "203.0.113.73": {
+        "label": "innocent",
+        "note": "late DNS replies"
+      },
+      "10.5.0.9": {
+        "label": "innocent",
+        "note": "inventory scanner"
+      },
+      "203.0.113.74": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "unproven",
+        "note": "scan that found open ports"
+      },
+      "203.0.113.75": {
+        "label": "innocent",
+        "note": "retries a single closed port"
+      }
+    }
+  },
+  "eval/test_sudo.log": {
+    "split": "test",
+    "type": "sudo",
+    "suspects": {
+      "elif": {
+        "label": "innocent",
+        "note": "edits the sudo rules of a team"
+      },
+      "sinan": {
+        "label": "innocent",
+        "note": "restarts the firewall"
+      },
+      "deploy": {
+        "label": "innocent",
+        "note": "deployment with find and chmod"
+      },
+      "logadmin": {
+        "label": "innocent",
+        "note": "removes old application logs"
+      },
+      "stajyer": {
+        "label": "innocent",
+        "note": "trainee without sudo rights"
+      },
+      "dba": {
+        "label": "innocent",
+        "note": "reads logs and edits a config"
+      },
+      "ansible": {
+        "label": "innocent",
+        "note": "configuration management"
+      },
+      "tomcat": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "root shell from awk"
+      },
+      "nobody": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "reverse shell with netcat"
+      },
+      "mysql": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "setuid copy of bash"
+      },
+      "temp1": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "hidden root account, SSH key, remote script"
+      },
+      "webuser": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "failed",
+        "note": "guesses the root password with su"
+      },
+      "temp2": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "root shell with env"
+      },
+      "temp3": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "reads password hashes"
+      },
+      "svc-web": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "succeeded",
+        "note": "service account opens a root shell"
+      }
+    }
+  },
+  "eval/test_firewall.log": {
+    "split": "test",
+    "type": "firewall",
+    "suspects": {
+      "203.0.113.61": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "fast scan of a port range"
+      },
+      "2001:db8:ffff::5": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "IPv6 scan"
+      },
+      "203.0.113.62": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "distributed scan, five ports each"
+      },
+      "203.0.113.63": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "distributed scan, five ports each"
+      },
+      "203.0.113.64": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "distributed scan, five ports each"
+      },
+      "203.0.113.65": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "distributed scan, five ports each"
+      },
+      "203.0.113.66": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "distributed scan, five ports each"
+      },
+      "203.0.113.67": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "failed",
+        "note": "scan disguised as web server traffic"
+      },
+      "203.0.113.68": {
+        "label": "attack",
+        "types": [
+          "port_scan"
+        ],
+        "outcome": "unproven",
+        "note": "scan of open ports"
+      },
+      "203.0.113.69": {
+        "label": "innocent",
+        "note": "late replies from a mail server"
+      },
+      "198.51.100.200": {
+        "label": "innocent",
+        "note": "late replies from a service on port 8443"
+      },
+      "10.6.0.3": {
+        "label": "innocent",
+        "note": "network monitoring with SNMP"
+      },
+      "10.6.0.4": {
+        "label": "innocent",
+        "note": "DHCP requests"
+      },
+      "198.51.100.201": {
+        "label": "innocent",
+        "note": "phone call over the internet"
       }
     }
   }

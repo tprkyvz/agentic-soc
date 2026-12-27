@@ -1,0 +1,14 @@
+Dec 10 08:01:17 web01 sudo:    admin : TTY=pts/1 ; PWD=/home/admin ; USER=root ; COMMAND=/usr/bin/apt update
+Dec 10 08:01:17 web01 sudo[7842]: pam_unix(sudo:session): session opened for user root(uid=0) by admin(uid=1000)
+Dec 10 08:01:54 web01 sudo:    admin : TTY=pts/0 ; PWD=/home/admin ; USER=root ; COMMAND=/usr/bin/systemctl restart nginx
+Dec 10 08:01:54 web01 sudo[1865]: pam_unix(sudo:session): session opened for user root(uid=0) by admin(uid=1000)
+Dec 10 08:02:56 web01 sudo:     ayse : 1 incorrect password attempt ; TTY=pts/3 ; PWD=/home/ayse ; USER=root ; COMMAND=/usr/bin/apt update
+Dec 10 08:04:24 web01 sudo:     ayse : TTY=pts/3 ; PWD=/home/ayse ; USER=root ; COMMAND=/usr/bin/apt install htop
+Dec 10 08:04:24 web01 sudo[4009]: pam_unix(sudo:session): session opened for user root(uid=0) by ayse(uid=1000)
+Dec 10 08:04:41 web01 sudo: www-data : user NOT in sudoers ; TTY=pts/1 ; PWD=/home/www-data ; USER=root ; COMMAND=/bin/ls /root
+Dec 10 08:04:49 web01 sudo: www-data : TTY=pts/3 ; PWD=/var/www/html ; USER=root ; COMMAND=/usr/bin/find /tmp -name x -exec /bin/sh ;
+Dec 10 08:04:49 web01 sudo[8218]: pam_unix(sudo:session): session opened for user root(uid=0) by www-data(uid=1000)
+Dec 10 08:05:49 web01 sudo: www-data : TTY=pts/3 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+Dec 10 08:05:49 web01 sudo[5876]: pam_unix(sudo:session): session opened for user root(uid=0) by www-data(uid=1000)
+Dec 10 08:06:51 web01 sudo: www-data : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/rm -f /var/log/auth.log
+Dec 10 08:06:51 web01 sudo[3081]: pam_unix(sudo:session): session opened for user root(uid=0) by www-data(uid=1000)

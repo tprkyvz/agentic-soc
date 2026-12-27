@@ -50,6 +50,10 @@ class Settings(BaseSettings):
         default=60, description="Olay gruplama zaman penceresi (saniye)"
     )
 
+    # Triage thresholds – firewall: different targets (address and port) contacted by one source
+    triage_scan_suspicious_targets: int = Field(default=10, description="Targets that look like a scan")
+    triage_scan_malicious_targets: int = Field(default=30, description="Targets that are certainly a scan")
+
     # Triage eşikleri – Web (SQLi/XSS)
     # Tek bir gerçek SQLi/XSS payload'ı, birkaç yanlış yazılmış SSH şifresinden
     # çok daha kasıtlı bir sinyaldir; bu yüzden eşikler SSH'e göre çok daha düşük.

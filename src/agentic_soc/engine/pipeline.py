@@ -9,6 +9,7 @@ engine/pipeline.py – Ana pipeline: log ingestor + graph orkestrasyonu + çıkt
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from rich.console import Console
@@ -21,7 +22,9 @@ from rich.text import Text
 from .models import AgentState, Event, LogEntry, LogSource, SecurityEvent, ThreatLevel
 from .graph import soc_graph
 from ..utils.config import settings
-from ..utils.parsers import parse_ssh_line, parse_ssh_lines, parse_web_line, parse_web_lines
+from ..utils.parsers import (
+    parse_any_line, parse_firewall_line, parse_lines, parse_ssh_line, parse_sudo_line, parse_web_line,
+)
 
 console = Console()
 
@@ -154,6 +157,83 @@ def _group_web_events(
     return security_events
 
 
+def _group_sudo_events(
+    parsed_events: list[Event], source_type: LogSource = LogSource.FILE
+) -> list[SecurityEvent]:
+    """One SecurityEvent per local account that used sudo or su."""
+    by_user: dict[str, list[Event]] = defaultdict(list)
+    for ev in parsed_events:
+        if ev.username:
+            by_user[ev.username].append(ev)
+
+    security_events = []
+    for user, events in by_user.items():
+        refused = sum(e.details["attempts"] for e in events if e.action in ("sudo_failed", "sudo_denied"))
+        flagged = [e for e in events if e.action == "sudo_command" and e.signatures]
+        signatures = list(dict.fromkeys(sig for e in events for sig in e.signatures))
+        security_events.append(SecurityEvent(
+            event_id=str(uuid.uuid4()),
+            username=user,
+            target_service="sudo",
+            failed_attempts=refused,
+            successful_attempts=len(flagged),
+            indicators=signatures,
+            raw_log_entries=_to_log_entries(events, source_type),
+            summary=f"{user}: {refused} reddedilen deneme, {len(flagged)} şüpheli komut",
+        ))
+    return security_events
+
+
+def _group_firewall_events(
+    parsed_events: list[Event], source_type: LogSource = LogSource.FILE
+) -> list[SecurityEvent]:
+    """One SecurityEvent per source IP. `indicators` are the different targets it tried to reach."""
+    by_ip: dict[str, list[Event]] = defaultdict(list)
+    for ev in parsed_events:
+        by_ip[ev.source_ip].append(ev)
+
+    security_events = []
+    for ip, events in by_ip.items():
+        blocked = sum(e.action == "blocked" for e in events)
+        targets = list(dict.fromkeys(f"{e.details['target']}:{e.details['port'] or e.details['protocol']}" for e in events))
+        security_events.append(SecurityEvent(
+            event_id=str(uuid.uuid4()),
+            source_ip=ip,
+            target_service="firewall",
+            failed_attempts=blocked,
+            successful_attempts=len(events) - blocked,
+            indicators=targets,
+            raw_log_entries=_to_log_entries(events, source_type),
+            summary=f"{ip}: {len(targets)} farklı hedef, {blocked} engellenen bağlantı",
+        ))
+    return security_events
+
+
+_GROUPERS = {
+    "ssh": _group_ssh_events,
+    "web": _group_web_events,
+    "sudo": _group_sudo_events,
+    "firewall": _group_firewall_events,
+}
+_LINE_PARSERS = {
+    "ssh": parse_ssh_line,
+    "web": parse_web_line,
+    "sudo": parse_sudo_line,
+    "firewall": parse_firewall_line,
+    "auto": parse_any_line,
+}
+LOG_TYPES = list(_LINE_PARSERS)
+
+
+def _group_events(parsed_events: list[Event], source_type: LogSource = LogSource.FILE) -> list[SecurityEvent]:
+    """Group the events of every log type found in the file."""
+    return [
+        security_event
+        for log_type, group in _GROUPERS.items()
+        for security_event in group([e for e in parsed_events if e.log_type == log_type], source_type)
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Çıktı formatlama
 # ---------------------------------------------------------------------------
@@ -187,7 +267,7 @@ def _print_report(state_dict: dict) -> None:
     t.add_column("Değer")
     t.add_row("Tehdit Seviyesi", f"[bold {color}]{level_str}[/bold {color}]")
     t.add_row("Güven Skoru", f"%{int(triage.confidence * 100)}")
-    t.add_row("IP Adresi", state.event.source_ip or "bilinmiyor")
+    t.add_row("Şüpheli", state.event.suspect)
     t.add_row("Hedef Servis", state.event.target_service)
     t.add_row("Başarısız/Engellenen", str(state.event.failed_attempts))
     t.add_row("Başarılı", str(state.event.successful_attempts))
@@ -258,20 +338,18 @@ def _print_report(state_dict: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def _scenario(log_type: str):
-    """Return the (parse_lines, group) functions for a log type."""
-    if log_type == "web":
-        return parse_web_lines, _group_web_events
-    return parse_ssh_lines, _group_ssh_events
+    """Return the (parse_lines, group) functions for a log type. Raises KeyError if it is unknown."""
+    return partial(parse_lines, _LINE_PARSERS[log_type]), _group_events
 
 
-def analyze_log_text(text: str, source: str = "upload", log_type: str = "ssh") -> list[dict]:
+def analyze_log_text(text: str, source: str = "upload", log_type: str = "auto") -> list[dict]:
     """
     Ham log metnini parse edip graph'tan geçir, AgentState dict listesi döndür.
 
     Konsola basmaz – CLI dışı çağıranlar (örn. dashboard API) için kullanılır.
     """
-    parse_lines, group = _scenario(log_type)
-    parsed = parse_lines(text.splitlines(), source)
+    parse, group = _scenario(log_type)
+    parsed = parse(text.splitlines(), source)
     return [
         soc_graph.invoke(AgentState(event=event, log_events=parsed).model_dump())
         for event in group(parsed)
@@ -281,13 +359,13 @@ def analyze_log_text(text: str, source: str = "upload", log_type: str = "ssh") -
 def _run_on_events(security_events: list[SecurityEvent], parsed: list[Event]) -> None:
     """SecurityEvent listesini graph'tan geçir ve raporları bas."""
     for event in security_events:
-        console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | IP: {event.source_ip} | Başarısız: {event.failed_attempts}[/dim]")
+        console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | Şüpheli: {event.suspect} | Başarısız: {event.failed_attempts}[/dim]")
         initial_state = AgentState(event=event, log_events=parsed).model_dump()
         result = soc_graph.invoke(initial_state)
         _print_report(result)
 
 
-def run_file_mode(log_file: str, log_type: str = "ssh") -> None:
+def run_file_mode(log_file: str, log_type: str = "auto") -> None:
     """Statik log dosyasını okuyup analiz et."""
     path = Path(log_file)
     if not path.exists():
@@ -298,8 +376,8 @@ def run_file_mode(log_file: str, log_type: str = "ssh") -> None:
     lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
     console.print(f"[dim]{len(lines)} satır okundu.[/dim]")
 
-    parse_lines, group = _scenario(log_type)
-    parsed = parse_lines(lines, str(path))
+    parse, group = _scenario(log_type)
+    parsed = parse(lines, str(path))
 
     if not parsed:
         console.print("[yellow]İlgili log satırı bulunamadı.[/yellow]")

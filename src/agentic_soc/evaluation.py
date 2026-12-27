@@ -43,7 +43,7 @@ class Label(BaseModel):
 
 class Result(BaseModel):
     log: str
-    ip: str
+    suspect: str                    # source IP or local account
     label: Label
     flagged: bool                   # by the rules alone
     decision: str                   # "attack" | "review" | "cleared"
@@ -82,18 +82,20 @@ def _decide(state: AgentState) -> Result:
     )
 
 
-def evaluate(split: str, on_result=lambda result: None) -> list[Result]:
+def evaluate(split: str, log_type: str | None = None, on_result=lambda result: None) -> list[Result]:
     results = []
     for name, log in load_labels(split).items():
+        if log_type and log["type"] != log_type:
+            continue
         parse_lines, group = _scenario(log["type"])
         events = parse_lines((_LOGS / name).read_text(encoding="utf-8").splitlines(), name)
-        by_ip = {e.source_ip: e for e in group(events)}
-        for ip, label in log["ips"].items():
-            if ip in by_ip:
-                partial = _decide(AgentState(event=by_ip[ip], log_events=events))
+        by_suspect = {e.suspect: e for e in group(events)}
+        for suspect, label in log["suspects"].items():
+            if suspect in by_suspect:
+                partial = _decide(AgentState(event=by_suspect[suspect], log_events=events))
             else:  # nothing suspicious, so no event was created
                 partial = Result.model_construct(flagged=False, decision="cleared")
-            result = Result(log=name, ip=ip, label=Label(**label), **partial.model_dump(exclude_unset=True))
+            result = Result(log=name, suspect=suspect, label=Label(**label), **partial.model_dump(exclude_unset=True))
             results.append(result)
             on_result(result)
     return results
@@ -128,7 +130,7 @@ def _print_result(r: Result) -> None:
     mark = "[green]✓[/green]" if r.correct else "[red]✗[/red]"
     details = f"{r.attack_type}/{r.outcome}" if r.decision == "attack" else ""
     console.print(
-        f"{mark} {r.ip:16} {r.label.label:9} → {r.decision:8} {r.seconds:5.1f}s  {details}  [dim]{r.label.note}[/dim]"
+        f"{mark} {r.suspect:16} {r.label.label:9} → {r.decision:8} {r.seconds:5.1f}s  {details}  [dim]{r.label.note}[/dim]"
         + (f" [red]{r.errors}[/red]" if r.errors else ""),
         highlight=False,
     )
@@ -159,13 +161,14 @@ def _print_summary(summary: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure the agents on labeled logs")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--type", help="Only logs of this type, for example sudo")
     parser.add_argument("--model", help=f"Ollama model (default: {settings.ollama_model})")
     parser.add_argument("--json", type=Path, help="Also write the results to this file")
     args = parser.parse_args()
     if args.model:
         settings.ollama_model = args.model
 
-    results = evaluate(args.split, _print_result)
+    results = evaluate(args.split, args.type, _print_result)
     summary = summarize(results)
     _print_summary(summary)
     if args.json:

@@ -12,6 +12,7 @@ SSH dalı davranışı değiştirmeden korunur, web dalı kendi eşiklerine gör
 from ..engine.models import AgentState, SecurityEvent, ThreatLevel, TriageResult
 from ..utils.config import settings
 from ..utils.network import is_internal
+from ..utils.parsers import CLEAR_SUDO_SIGNATURES
 
 
 def _triage_ssh(event: SecurityEvent) -> TriageResult:
@@ -148,13 +149,59 @@ def _triage_web(event: SecurityEvent) -> TriageResult:
     )
 
 
+# This many different suspicious commands are hardly routine administration.
+MANY_SUDO_SIGNATURES = 3
+
+
+def _triage_sudo(event: SecurityEvent) -> TriageResult:
+    signatures = ", ".join(event.indicators)
+    if CLEAR_SUDO_SIGNATURES & set(event.indicators) or len(event.indicators) >= MANY_SUDO_SIGNATURES:
+        return TriageResult(
+            threat_level=ThreatLevel.MALICIOUS,
+            reason=f"{event.username} sudo ile saldırılarda görülen komutlar kullandı: {signatures}",
+            confidence=0.90,
+        )
+    if event.indicators:
+        return TriageResult(
+            threat_level=ThreatLevel.SUSPICIOUS,
+            reason=f"{event.username} sudo ile hassas bir işlem yaptı veya denedi: {signatures}",
+            confidence=0.60,
+        )
+    if event.failed_attempts >= settings.triage_suspicious_threshold:
+        return TriageResult(
+            threat_level=ThreatLevel.SUSPICIOUS,
+            reason=f"{event.username} için {event.failed_attempts} sudo/su denemesi reddedildi",
+            confidence=0.65,
+        )
+    return TriageResult(
+        threat_level=ThreatLevel.BENIGN,
+        reason=f"{event.username} için şüpheli bir sudo kullanımı yok",
+        confidence=0.85,
+    )
+
+
+def _triage_firewall(event: SecurityEvent) -> TriageResult:
+    targets = len(event.indicators)
+    if targets >= settings.triage_scan_suspicious_targets:
+        certain = targets >= settings.triage_scan_malicious_targets
+        return TriageResult(
+            threat_level=ThreatLevel.MALICIOUS if certain else ThreatLevel.SUSPICIOUS,
+            reason=f"{event.source_ip} {targets} farklı hedefe (adres ve port) ulaşmaya çalıştı: port taraması olabilir",
+            confidence=0.90 if certain else 0.70,
+        )
+    return TriageResult(
+        threat_level=ThreatLevel.BENIGN,
+        reason=f"{event.source_ip} yalnızca {targets} hedefe ulaşmaya çalıştı",
+        confidence=0.80,
+    )
+
+
+_RULES = {"ssh": _triage_ssh, "web": _triage_web, "sudo": _triage_sudo, "firewall": _triage_firewall}
+
+
 def triage_node(state: AgentState) -> AgentState:
     """LangGraph düğümü: Triage. Senaryoya göre uygun kural setine yönlendirir."""
-    event = state.event
-    if event.target_service == "web":
-        state.triage_result = _triage_web(event)
-    else:
-        state.triage_result = _triage_ssh(event)
+    state.triage_result = _RULES[state.event.target_service](state.event)
     return state
 
 

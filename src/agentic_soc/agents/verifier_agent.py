@@ -5,8 +5,8 @@ Looks for an innocent explanation of an accusation. It never clears a suspect:
 it either confirms the attack or marks it as disputed, which means a human should
 look. A fooled Verifier can cause extra work, but it cannot hide an attack.
 
-SSH cases are decided in code, because speed, repetition and usernames can be
-measured; a 3B model asked to weigh such numbers was right about half the time.
+SSH, sudo and firewall cases are decided in code, because speed, repetition and
+targets can be measured; a 3B model asked to weigh such numbers was right about half the time.
 The model answers only the language question of web cases: is this text code, or
 ordinary words that happen to match a signature?
 """
@@ -21,7 +21,8 @@ from pydantic import BaseModel, Field
 from ..engine.models import AgentState, Event, VerificationResult
 from ..utils.llm_client import get_llm
 from ..utils.network import is_internal
-from ..utils.parsers import decode_url, find_signatures
+from ..utils.parsers import CLEAR_SUDO_SIGNATURES, decode_url, find_signatures
+from .triage_agent import MANY_SUDO_SIGNATURES
 
 # What a person who mistypes or forgets a password can plausibly produce.
 _MAX_HUMAN_FAILURES = 10        # per username
@@ -33,6 +34,10 @@ _MAX_WRONG_BEFORE_LOGIN = 2     # the same, if the person did log in under anoth
 _MIN_SERVICE_FAILURES = 5
 _MIN_SERVICE_SECONDS = 30
 _SERVICE_JITTER = 0.1           # allowed deviation from the typical interval
+
+# Late replies to our own connections: from a well-known port to a temporary one.
+_WELL_KNOWN_PORTS = range(1, 1024)
+_TEMPORARY_PORTS = range(32768, 65536)
 
 # Ordinary text matches one or two signatures by accident, not this many.
 _CLEAR_SIGNATURES = 3
@@ -160,15 +165,76 @@ def _verify_web(events: list[Event]) -> VerificationResult:
     )
 
 
+def _verify_sudo(events: list[Event]) -> VerificationResult:
+    signatures = {name for e in events for name in e.signatures}
+    if clear := sorted(signatures & CLEAR_SUDO_SIGNATURES):
+        return VerificationResult(
+            status="confirmed",
+            reason=f"Olağan bir yönetim işinde görülmeyen komutlar var: {', '.join(clear)}.",
+            reason_en=f"Some commands have no ordinary administrative use: {', '.join(clear)}.",
+        )
+    if len(signatures) >= MANY_SUDO_SIGNATURES:
+        return VerificationResult(
+            status="confirmed",
+            reason=f"Aynı hesap {len(signatures)} farklı türde hassas işlem yaptı veya denedi.",
+            reason_en=f"The same account ran or tried {len(signatures)} different kinds of sensitive commands.",
+        )
+    if signatures:
+        return VerificationResult(
+            status="disputed",
+            reason=f"Bu işlemi ({', '.join(sorted(signatures))}) bir yönetici de yapmış olabilir.",
+            reason_en=f"An administrator may have done this as part of routine work: {', '.join(sorted(signatures))}.",
+        )
+    refused = sum(e.details["attempts"] for e in events if e.action in ("sudo_failed", "sudo_denied"))
+    if refused <= _MAX_HUMAN_FAILURES:
+        return VerificationResult(
+            status="disputed",
+            reason="Birkaç reddedilen deneme var; parolasını unutan veya yetkisini bilmeyen bir kullanıcı olabilir.",
+            reason_en="A few refused attempts fit a user who forgot a password or does not know their permissions.",
+        )
+    return VerificationResult(
+        status="confirmed",
+        reason=f"{refused} reddedilen deneme bir kullanıcı hatasıyla açıklanamaz.",
+        reason_en=f"{refused} refused attempts cannot be explained by a user's mistake.",
+    )
+
+
+def _verify_firewall(events: list[Event]) -> VerificationResult:
+    if all(
+        e.details["source_port"] in _WELL_KNOWN_PORTS and e.details["port"] in _TEMPORARY_PORTS for e in events
+    ):
+        return VerificationResult(
+            status="disputed",
+            reason="Paketler bilinen bir servis portundan geçici portlara geliyor; "
+                   "kendi bağlantılarımıza geç gelen yanıtlar olabilir.",
+            reason_en="The packets come from a service port to temporary ports, which fits late replies "
+                      "to connections opened from our side.",
+        )
+    if is_internal(events[0].source_ip):
+        return VerificationResult(
+            status="disputed",
+            reason="Tarama iç ağdan geliyor; yetkili bir envanter veya güvenlik taraması olabilir.",
+            reason_en="The scan comes from the internal network, which fits an authorized inventory or security scan.",
+        )
+    targets = len({(e.details["target"], e.details["port"]) for e in events})
+    return VerificationResult(
+        status="confirmed",
+        reason=f"Dışarıdan bir IP {targets} farklı hedefi yokladı.",
+        reason_en=f"An external address probed {targets} different targets.",
+    )
+
+
 def verify(state: AgentState) -> VerificationResult:
     if state.investigation_result.verdict != "attack":
         return VerificationResult(
             status="disputed",
-            reason="Kural motoru bu IP'yi işaretledi, ancak Investigator saldırı olmadığını düşünüyor.",
-            reason_en="The rules flagged this address, but the investigator does not consider it an attack.",
+            reason="Kural motoru bu şüpheliyi işaretledi, ancak Investigator saldırı olmadığını düşünüyor.",
+            reason_en="The rules flagged this suspect, but the investigator does not consider it an attack.",
         )
-    own = [e for e in state.log_events if e.source_ip == state.event.source_ip]
-    return _verify_web(own) if state.event.target_service == "web" else _verify_ssh(own, state.event.related_ips)
+    own = state.own_events()
+    if state.event.target_service == "ssh":
+        return _verify_ssh(own, state.event.related_ips)
+    return {"web": _verify_web, "sudo": _verify_sudo, "firewall": _verify_firewall}[state.event.target_service](own)
 
 
 def verifier_node(state: AgentState) -> AgentState:

@@ -3,7 +3,7 @@ main.py – Agentic SOC giriş noktası.
 
 Kullanım:
   python -m src.agentic_soc.main --source file --log-file lab/logs/ssh_bruteforce/sample_auth.log
-  python -m src.agentic_soc.main --source file --log-type web --log-file lab/logs/web_sqli_xss/sample_access.log
+  python -m src.agentic_soc.main --source file --log-file lab/logs/web_sqli_xss/sample_access.log
   python -m src.agentic_soc.main --source docker
   python -m src.agentic_soc.main --source docker --log-type web --container victim_web_server
 """
@@ -18,7 +18,7 @@ from .utils.config import settings
 from .utils.llm_client import check_ollama_connection
 from .knowledge_base.embeddings import check_embedding_model
 from .knowledge_base.storage import count_cases
-from .engine.pipeline import run_file_mode, run_docker_mode
+from .engine.pipeline import LOG_TYPES, run_file_mode, run_docker_mode
 
 console = Console()
 
@@ -91,7 +91,7 @@ def main() -> None:
     python -m src.agentic_soc.main --source file --log-file lab/logs/ssh_bruteforce/sample_auth.log
 
   Dosya modu (Web SQLi/XSS, test):
-    python -m src.agentic_soc.main --source file --log-type web --log-file lab/logs/web_sqli_xss/sample_access.log
+    python -m src.agentic_soc.main --source file --log-file lab/logs/web_sqli_xss/sample_access.log
 
   Docker modu (canlı, SSH):
     python -m src.agentic_soc.main --source docker
@@ -111,9 +111,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--log-type",
-        choices=["ssh", "web"],
-        default="ssh",
-        help="Senaryo tipi: ssh (brute-force) veya web (SQLi/XSS) (varsayılan: ssh)",
+        choices=LOG_TYPES,
+        default="auto",
+        help="Log türü (varsayılan: auto, her satırın türü otomatik algılanır). Docker modunda ssh veya web",
     )
     parser.add_argument(
         "--log-file",
@@ -161,10 +161,11 @@ def main() -> None:
     # --log-file belirtilmediyse --log-type'a göre bundled örnek logu kullan
     if args.log_file is None:
         default_log_files = {
-            "ssh": "lab/logs/ssh_bruteforce/sample_auth.log",
             "web": "lab/logs/web_sqli_xss/sample_access.log",
+            "sudo": "lab/logs/sudo_privesc/sample_auth.log",
+            "firewall": "lab/logs/firewall_portscan/sample_ufw.log",
         }
-        args.log_file = default_log_files[args.log_type]
+        args.log_file = default_log_files.get(args.log_type, "lab/logs/ssh_bruteforce/sample_auth.log")
 
     _print_banner()
 

@@ -6,17 +6,18 @@ reserved for documentation (such as `192.0.2.0/24` and `2001:db8::/32`).
 
 | Path | Purpose |
 |---|---|
-| `ssh_bruteforce/`, `web_sqli_xss/` | Small samples for trying out the system |
+| `ssh_bruteforce/`, `web_sqli_xss/`, `sudo_privesc/`, `firewall_portscan/` | Small samples for trying out the system |
 | `eval/` | Labeled logs for measuring it |
 
 ## Evaluation set
 
-`eval/labels.json` states for every source IP in a log whether it is an attacker or
+`eval/labels.json` states for every suspect in a log (a source IP, or a user account for `sudo`) whether it is an attacker or
 innocent. Attackers also have the accepted attack types and the expected outcome:
 
-- `succeeded`: the log proves it, for example an accepted login
+- `succeeded`: the log proves it, for example an accepted login or an executed command
 - `failed`: every attempt was rejected
-- `unproven`: a request was answered with HTTP 200, which does not prove that it worked
+- `unproven`: something was not blocked, such as a request answered with HTTP 200, but that
+  does not prove that it worked
 
 The logs are divided into two splits:
 
@@ -32,6 +33,6 @@ python -m src.agentic_soc.evaluation --split dev
 python -m src.agentic_soc.evaluation --split test --json results.json
 ```
 
-The system has three possible answers for an address: *confirmed attack*, *human review*
-and *not flagged*. For an innocent address, everything except a confirmed attack counts as
+The system has three possible answers for a suspect: *confirmed attack*, *human review*
+and *not flagged*. For an innocent suspect, everything except a confirmed attack counts as
 correct. For an attacker, only a confirmed attack does.

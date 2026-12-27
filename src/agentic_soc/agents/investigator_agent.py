@@ -1,9 +1,9 @@
 """
 agents/investigator_agent.py – Investigator Agent.
 
-Investigates one suspect IP by calling log tools in a loop, then submits a
+Investigates one suspect (an IP, or a local account) by calling log tools in a loop, then submits a
 verdict that cites log lines. The suspect, the counts and the outcome come from
-code: small local models judge one IP well, but they are unreliable at choosing
+code: small local models judge one suspect well, but they are unreliable at choosing
 suspects and at stating whether an attack succeeded.
 """
 
@@ -20,7 +20,8 @@ _MAX_STEPS = 6
 _MAX_DECISIVE = 3
 
 _SYSTEM_PROMPT = """\
-You are a SOC investigator. Investigate ONE suspect IP address in a log file using the tools.
+You are a SOC investigator. Investigate ONE suspect in a log file using the tools. The suspect is \
+an IP address or a local user account.
 
 - Read the suspect's timeline first. Search the log if something needs a closer look.
 - Base every claim on log lines you have read, and cite their line numbers.
@@ -40,16 +41,31 @@ address makes only a few attempts.
     "web": """\
 - Payloads in request parameters are an attack even if every request was rejected.
 - A harmless page address can match a signature by accident. Read the request before you decide.""",
+    "sudo": """\
+- Reverse shells, shells started from inside an editor or find, setuid bits and deleted security logs are attacks.
+- Creating an account, editing sudoers or stopping a security service can be routine work of an administrator. \
+Look at the other commands of the account before you decide.
+- Commands that were refused did not run.""",
+    "firewall": """\
+- One source that contacts many different ports or hosts is a port scan, even if every connection was blocked.
+- Packets that come FROM a well-known port such as 443 or 53 TO random high ports are late replies, not a scan.""",
 }
 _ATTACK_TYPES = {
     "ssh": Literal["brute_force", "credential_stuffing", "other_attack", "not_an_attack"],
     "web": Literal["sql_injection", "xss", "other_attack", "not_an_attack"],
+    "sudo": Literal["privilege_escalation", "not_an_attack"],
+    "firewall": Literal["port_scan", "not_an_attack"],
 }
 
 
 class IpTimeline(BaseModel):
     """Get the numbered log lines of one source IP, with counts per kind of event."""
     ip: str
+
+
+class UserTimeline(BaseModel):
+    """Get the numbered log lines of one local user account, with counts per kind of event."""
+    username: str
 
 
 class SearchLogs(BaseModel):
@@ -65,7 +81,7 @@ def _report_model(service: str) -> type[BaseModel]:
     """
     return create_model(
         "SubmitReport",
-        __doc__="Submit the final report for the suspect IP.",
+        __doc__="Submit the final report for the suspect.",
         summary=(str, Field(
             description="Two or three sentences: what the lines show and why that is or is not an attack"
         )),
@@ -83,6 +99,16 @@ def _facts(event: SecurityEvent) -> str:
             f"{total} requests matched attack signatures ({indicators}); "
             f"{event.successful_attempts} of them returned HTTP 200"
         )
+    if event.target_service == "sudo":
+        return (
+            f"{event.failed_attempts} refused sudo or su attempts, {event.successful_attempts} executed commands "
+            f"matched attack signatures ({', '.join(event.indicators) or 'none'})"
+        )
+    if event.target_service == "firewall":
+        return (
+            f"{event.failed_attempts} blocked and {event.successful_attempts} allowed connection attempts "
+            f"to {len(event.indicators)} different targets (address and port)"
+        )
     facts = (
         f"{event.failed_attempts} failed logins and {event.successful_attempts} accepted logins, "
         f"using {len(event.indicators)} different usernames"
@@ -92,19 +118,22 @@ def _facts(event: SecurityEvent) -> str:
     return facts
 
 
-def _decisive_events(event: SecurityEvent, log_events: list[Event]) -> list[Event]:
-    """Lines that settle the outcome: accepted logins, or attack requests answered with HTTP 200."""
-    own = [e for e in log_events if e.source_ip == event.source_ip]
-    if event.target_service == "web":
-        return [e for e in own if e.signatures and e.details.get("status_code") == 200]
-    return [e for e in own if e.action == "accepted"]
+def _decisive_events(state: AgentState) -> list[Event]:
+    """Lines that settle the outcome, for example accepted logins or attack requests answered with HTTP 200."""
+    decides = {
+        "ssh": lambda e: e.action == "accepted",
+        "web": lambda e: e.signatures and e.details["status_code"] == 200,
+        "sudo": lambda e: e.signatures and e.action == "sudo_command",
+        "firewall": lambda e: e.action == "allowed",
+    }[state.event.target_service]
+    return [e for e in state.own_events() if decides(e)]
 
 
 def _outcome(event: SecurityEvent, decisive: list[Event]) -> str:
     if not decisive:
         return "failed"
-    # HTTP 200 only shows that the request was not blocked, not that the injection worked.
-    return "unproven" if event.target_service == "web" else "succeeded"
+    # HTTP 200 or an open port only shows that nothing was blocked, not that an attack worked.
+    return "unproven" if event.target_service in ("web", "firewall") else "succeeded"
 
 
 def _accept_report(args: dict, model: type[BaseModel], tools: LogTools) -> BaseModel:
@@ -127,18 +156,22 @@ def investigate(state: AgentState) -> InvestigationResult:
     """Run the tool loop. Raises RuntimeError if no valid report arrives in time."""
     event = state.event
     tools = LogTools(state.log_events)
-    run = {"IpTimeline": tools.ip_timeline, "SearchLogs": tools.search_logs}
     service = event.target_service
     report_model = _report_model(service)
-    llm = get_llm().bind_tools([IpTimeline, SearchLogs, report_model])
+    by_ip = event.source_ip is not None
+    run = {
+        **({"IpTimeline": tools.ip_timeline} if by_ip else {"UserTimeline": tools.user_timeline}),
+        "SearchLogs": tools.search_logs,
+    }
+    llm = get_llm().bind_tools([IpTimeline if by_ip else UserTimeline, SearchLogs, report_model])
 
     messages = [
         SystemMessage(content=_SYSTEM_PROMPT.format(rules=_RULES[service])),
         HumanMessage(content=(
-            f"Suspect IP: {event.source_ip}\n"
+            f"Suspect {'IP' if by_ip else 'user account'}: {event.suspect}\n"
             f"Service: {service}\n"
             f"Facts counted by the rule engine: {_facts(event)}.\n"
-            "Investigate this IP and submit your report."
+            "Investigate this suspect and submit your report."
         )),
     ]
     steps: list[str] = []
@@ -156,7 +189,7 @@ def investigate(state: AgentState) -> InvestigationResult:
             try:
                 if name == "SubmitReport":
                     report = _accept_report(args, report_model, tools)
-                    decisive = _decisive_events(event, state.log_events)
+                    decisive = _decisive_events(state)
                     evidence = {n: tools.seen[n] for n in report.evidence_lines}
                     evidence |= {e.line_no: e for e in decisive[:_MAX_DECISIVE]}
                     is_attack = report.attack_type != "not_an_attack"

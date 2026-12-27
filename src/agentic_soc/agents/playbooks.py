@@ -6,16 +6,27 @@ overwriting an nginx config and removing the root password. Commands here only
 read logs or add a firewall rule that can be deleted again.
 """
 
+import re
+
 from ..engine.models import MitigationResult
 from ..utils.network import is_internal, parse_ip
+
+_ACCOUNT_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}")
 
 MITRE = {
     "brute_force": ("T1110.001", "Brute Force: Password Guessing"),
     "credential_stuffing": ("T1110.004", "Brute Force: Credential Stuffing"),
     "sql_injection": ("T1190", "Exploit Public-Facing Application"),
     "xss": ("T1190", "Exploit Public-Facing Application"),
+    "privilege_escalation": ("T1548.003", "Abuse Elevation Control Mechanism: Sudo and Sudo Caching"),
+    "port_scan": ("T1046", "Network Service Discovery"),
 }
-_DEFAULT_MITRE = {"ssh": ("T1110", "Brute Force"), "web": ("T1190", "Exploit Public-Facing Application")}
+_DEFAULT_MITRE = {
+    "ssh": ("T1110", "Brute Force"),
+    "web": ("T1190", "Exploit Public-Facing Application"),
+    "sudo": ("T1548", "Abuse Elevation Control Mechanism"),
+    "firewall": ("T1046", "Network Service Discovery"),
+}
 
 # attack type -> (intent, impact), both conditional on the attack being real
 _MOTIVES = {
@@ -34,6 +45,14 @@ _MOTIVES = {
     "xss": (
         "Diğer kullanıcıların tarayıcısında kod çalıştırmak.",
         "Oturum çerezlerinin çalınması ve kullanıcılar adına işlem yapılması.",
+    ),
+    "privilege_escalation": (
+        "Sıradan bir hesaptan root yetkisine geçmek.",
+        "Sistemin tamamının ele geçirilmesi, kalıcı arka kapı bırakılması ve izlerin silinmesi.",
+    ),
+    "port_scan": (
+        "Saldırılabilecek açık servisleri bulmak.",
+        "Tek başına zarar vermez, ama çoğu zaman bir saldırının ilk adımıdır.",
     ),
 }
 _DEFAULT_MOTIVE = ("Loglardan belirlenemedi.", "Loglardan belirlenemedi.")
@@ -66,6 +85,52 @@ _WEB_HARDENING_DEFAULT = [
 ]
 
 
+_FIREWALL_HARDENING = [
+    "Dışarıya açık portları gözden geçir, gerekmeyenleri kapat",
+    "Yönetim servislerini (SSH, veritabanı) yalnızca bilinen adreslere aç",
+]
+_FIREWALL_LONG_TERM = ["Dışarıdan görünen servisleri düzenli olarak kendin tara"]
+_SUDO_HARDENING = [
+    "sudoers dosyasını gözden geçir: her hesaba yalnızca gereken komutlar için yetki ver",
+    "Kabuk açabilen programlara (vim, find, python) sudo izni verme",
+]
+_SUDO_LONG_TERM = ["sudo kayıtlarını, saldırganın silemeyeceği uzak bir log sunucusuna gönder"]
+
+# What to check first while it is unclear whether the case is an attack.
+_CHECKS = {
+    "ssh": (
+        [
+            "Hesabın sahibine başka bir kanaldan ulaş ve denemeleri kendisinin yapıp yapmadığını sor",
+            "Hesabı bir servis veya zamanlanmış görev kullanıyorsa kayıtlı şifresini kontrol et",
+            "Doğrulanana kadar IP'yi engelleme, ama yeni girişleri izle",
+        ],
+        ["Kullanıcı doğrulamazsa şifreyi sıfırla ve olayı saldırı olarak ele al"],
+    ),
+    "web": (
+        [
+            "İşaretlenen istekleri elle incele: metin kod mu, sıradan yazı mı?",
+            "Doğrulanana kadar IP'yi engelleme",
+        ],
+        ["Yanlış alarmsa ilgili imzayı bu sayfa için istisnaya al"],
+    ),
+    "sudo": (
+        [
+            "Hesabın sahibine bu komutları kendisinin çalıştırıp çalıştırmadığını sor",
+            "Planlı bir bakım veya değişiklik kaydı olup olmadığına bak",
+            "Doğrulanana kadar hesabı engelleme, ama oturumlarını izle",
+        ],
+        ["Kullanıcı doğrulamazsa hesabı kilitle ve olayı saldırı olarak ele al"],
+    ),
+    "firewall": (
+        [
+            "Kaynağın yetkili bir tarama aracı veya kendi kullandığın bir servis olup olmadığını kontrol et",
+            "Doğrulanana kadar IP'yi engelleme",
+        ],
+        ["Yetkili bir araçsa adresini istisna listesine ekle"],
+    ),
+}
+
+
 def mitre(attack_type: str, service: str) -> tuple[str, str]:
     return MITRE.get(attack_type, _DEFAULT_MITRE[service])
 
@@ -74,70 +139,81 @@ def motive(attack_type: str) -> tuple[str, str]:
     return _MOTIVES.get(attack_type, _DEFAULT_MOTIVE)
 
 
-def _commands(service: str, ip, block: bool) -> list[str]:
+def _commands(service: str, suspect: str, block: bool) -> list[str]:
+    """Commands for a suspect taken from the log. None if it is not a plain address or account name."""
+    if service == "sudo":
+        if not _ACCOUNT_NAME.fullmatch(suspect):
+            return []
+        return [
+            f"sudo journalctl _COMM=sudo --no-pager | grep -wF -- '{suspect}'",
+            f"last -- '{suspect}'",
+            f"sudo -l -U '{suspect}'",
+        ]
+
+    ip = parse_ip(suspect)
     if ip is None:
         return []
-    if service == "ssh":
-        commands = [
+    commands = {
+        "ssh": [
             f"sudo journalctl -u ssh -u sshd --no-pager | grep -wF -- '{ip}'",
             f"last -i | grep -wF -- '{ip}'",
+        ],
+        "web": [f"sudo grep -wF -- '{ip}' /var/log/nginx/access.log"],
+        "firewall": [f"sudo journalctl -k --no-pager | grep -wF -- 'SRC={ip}'"],
+    }[service]
+    return commands + [f"sudo ufw prepend deny from {ip}"] if block else commands
+
+
+def _immediate_actions(service: str, outcome: str, suspect: str) -> list[str]:
+    if service == "sudo":
+        actions = ["Hesabı kilitle ve açık oturumlarını kapat"]
+        if outcome == "succeeded":
+            actions += [
+                "Komut root yetkisiyle çalıştı: sistemi ele geçirilmiş say ve ağdan ayır",
+                "Yeni kullanıcı, setuid dosya, cron ve authorized_keys değişikliği ara",
+            ]
+        return actions + ["Bu hesaba nasıl girildiğini bul: önceki SSH girişlerini incele"]
+
+    ip = parse_ip(suspect)
+    actions = [f"{ip or 'Kaynak'} adresini güvenlik duvarında engelle"]
+    if is_internal(suspect):
+        actions.append("Bu bir iç ağ adresi: cihazı bul ve ele geçirilmiş olabileceğini varsay")
+    if service == "ssh" and outcome == "succeeded":
+        actions += [
+            "Giriş yapılan hesabı ele geçirilmiş say: açık oturumları kapat, şifresini değiştir",
+            "authorized_keys, cron ve yeni kullanıcı hesaplarında kalıcılık izi ara",
         ]
-    else:
-        commands = [f"sudo grep -wF -- '{ip}' /var/log/nginx/access.log"]
-    if block:
-        commands.append(f"sudo ufw prepend deny from {ip}")
-    return commands
+    elif service == "ssh":
+        actions.append("Aynı kullanıcı adlarına başka IP'lerden deneme olup olmadığını kontrol et")
+    elif service == "web" and outcome == "unproven":
+        actions.append(
+            "HTTP 200 dönen isteklerin gerçekten çalışıp çalışmadığını uygulama ve veritabanı loglarından kontrol et"
+        )
+    elif service == "firewall":
+        actions.append("Aynı adresin diğer loglarda (SSH, web) görünüp görünmediğine bak")
+    return actions
 
 
-def actions(service: str, attack_type: str, outcome: str, confirmed: bool, source_ip: str | None) -> MitigationResult:
+def actions(service: str, attack_type: str, outcome: str, confirmed: bool, suspect: str) -> MitigationResult:
     """Actions for a case. An unconfirmed case gets checks only: nothing that would lock out an innocent person."""
-    ip = parse_ip(source_ip)  # comes from the log, so it must be a real address
-    name = str(ip) if ip else "kaynak"
-
     if not confirmed:
-        if service == "ssh":
-            immediate = [
-                "Hesabın sahibine başka bir kanaldan ulaş ve denemeleri kendisinin yapıp yapmadığını sor",
-                "Hesabı bir servis veya zamanlanmış görev kullanıyorsa kayıtlı şifresini kontrol et",
-                "Doğrulanana kadar IP'yi engelleme, ama yeni girişleri izle",
-            ]
-            short_term = ["Kullanıcı doğrulamazsa şifreyi sıfırla ve olayı saldırı olarak ele al"]
-        else:
-            immediate = [
-                "İşaretlenen istekleri elle incele: metin kod mu, sıradan yazı mı?",
-                "Doğrulanana kadar IP'yi engelleme",
-            ]
-            short_term = ["Yanlış alarmsa ilgili imzayı bu sayfa için istisnaya al"]
+        immediate, short_term = _CHECKS[service]
         return MitigationResult(
             immediate_actions=immediate,
             short_term_actions=short_term,
             long_term_actions=[],
-            example_commands=_commands(service, ip, block=False),
+            example_commands=_commands(service, suspect, block=False),
         )
 
-    immediate = [f"{name} adresini güvenlik duvarında engelle"]
-    if is_internal(source_ip):
-        immediate.append("Bu bir iç ağ adresi: cihazı bul ve ele geçirilmiş olabileceğini varsay")
-
-    if service == "ssh":
-        if outcome == "succeeded":
-            immediate += [
-                "Giriş yapılan hesabı ele geçirilmiş say: açık oturumları kapat, şifresini değiştir",
-                "authorized_keys, cron ve yeni kullanıcı hesaplarında kalıcılık izi ara",
-            ]
-        else:
-            immediate.append("Aynı kullanıcı adlarına başka IP'lerden deneme olup olmadığını kontrol et")
-        short_term, long_term = _SSH_HARDENING, _SSH_LONG_TERM
-    else:
-        if outcome == "unproven":
-            immediate.append(
-                "HTTP 200 dönen isteklerin gerçekten çalışıp çalışmadığını uygulama ve veritabanı loglarından kontrol et"
-            )
-        short_term, long_term = _WEB_HARDENING.get(attack_type, _WEB_HARDENING_DEFAULT), _WEB_LONG_TERM
-
+    short_term, long_term = {
+        "ssh": (_SSH_HARDENING, _SSH_LONG_TERM),
+        "web": (_WEB_HARDENING.get(attack_type, _WEB_HARDENING_DEFAULT), _WEB_LONG_TERM),
+        "sudo": (_SUDO_HARDENING, _SUDO_LONG_TERM),
+        "firewall": (_FIREWALL_HARDENING, _FIREWALL_LONG_TERM),
+    }[service]
     return MitigationResult(
-        immediate_actions=immediate,
+        immediate_actions=_immediate_actions(service, outcome, suspect),
         short_term_actions=short_term,
         long_term_actions=long_term,
-        example_commands=_commands(service, ip, block=True),
+        example_commands=_commands(service, suspect, block=True),
     )

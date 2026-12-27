@@ -20,7 +20,7 @@ def case(status="confirmed", ip=ATTACKER, log_type="ssh", attack_type="brute_for
     events = parse_lines(lines, "x.log")
     state = AgentState(event=group(events)[0], log_events=events)
     if status:
-        outcome = _outcome(state.event, _decisive_events(state.event, events))
+        outcome = _outcome(state.event, _decisive_events(state))
         state.investigation_result = InvestigationResult(
             verdict="attack", attack_type=attack_type, outcome=outcome, summary="", evidence=[]
         )
@@ -77,7 +77,7 @@ def test_unconfirmed_case_never_suggests_blocking(llm, status):
 def test_bad_summary_is_replaced(llm, reply):
     llm.reply = reply
     state = reporter_node(case())
-    assert state.analysis_result.attack_description.startswith(f"{ATTACKER} adresinden 6 başarısız")
+    assert state.analysis_result.attack_description.startswith(f"{ATTACKER}: 6 başarısız")
     assert state.errors[0].startswith("Reporter: summary")
 
 

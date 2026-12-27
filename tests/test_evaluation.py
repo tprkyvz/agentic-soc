@@ -17,15 +17,15 @@ def test_labels_match_the_log(name):
     log = LABELS[name]
     parse_lines, _ = _scenario(log["type"])
     events = parse_lines((evaluation._LOGS / name).read_text(encoding="utf-8").splitlines(), name)
-    assert {e.source_ip for e in events if e.source_ip} == set(log["ips"])
-    for label in map(Label.model_validate, log["ips"].values()):
+    assert {e.source_ip or e.username for e in events if e.source_ip or e.username} == set(log["suspects"])
+    for label in map(Label.model_validate, log["suspects"].values()):
         assert label.label in ("attack", "innocent")
         assert bool(label.types) == bool(label.outcome) == (label.label == "attack")
 
 
 def result(label, decision, flagged=True, **fields):
     kind = {"types": ["xss"], "outcome": "failed"} if label == "attack" else {}
-    return Result(log="x", ip="192.0.2.1", label=Label(label=label, note="", **kind),
+    return Result(log="x", suspect="192.0.2.1", label=Label(label=label, note="", **kind),
                   decision=decision, flagged=flagged, **fields)
 
 
@@ -68,5 +68,5 @@ def test_evaluate_covers_every_labeled_address(monkeypatch):
     monkeypatch.setattr(evaluation, "investigator_node", investigate)
     monkeypatch.setattr(evaluation, "verifier_node", confirm)
     results = evaluation.evaluate("dev")
-    assert len(results) == sum(len(log["ips"]) for log in LABELS.values() if log["split"] == "dev")
+    assert len(results) == sum(len(log["suspects"]) for log in LABELS.values() if log["split"] == "dev")
     assert all((r.decision == "attack") == r.flagged for r in results)

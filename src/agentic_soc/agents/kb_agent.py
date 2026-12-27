@@ -133,17 +133,15 @@ def kb_save_node(state: AgentState) -> AgentState:
             )
 
         # SSH'te göstergeler çıplak kullanıcı adı ("admin"); "username:" öneki
-        # burada eklenir. Web'de göstergeler zaten kendini açıklayan, hazır
-        # metinlerdir (örn. "sql_injection: union_select") – tekrar
-        # öneklemek "username:sql_injection: ..." gibi anlamsız bir sonuç verirdi.
-        if state.event.target_service == "web":
-            scenario_indicators = list(state.event.indicators[:3])
-        else:
+        # burada eklenir. Diğer türlerde göstergeler zaten kendini açıklar.
+        if state.event.target_service == "ssh":
             scenario_indicators = [f"username:{u}" for u in state.event.indicators[:3]]
+        else:
+            scenario_indicators = list(state.event.indicators[:3])
 
         new_case = AttackCase(
             id=f"learned-{state.event.event_id[:8]}",
-            title=f"{analysis.mitre_technique_name} from {state.event.source_ip or 'unknown'}",
+            title=f"{analysis.mitre_technique_name} from {state.event.suspect}",
             attack_type=_attack_type(state),
             mitre_technique_id=analysis.mitre_technique_id,
             mitre_technique_name=analysis.mitre_technique_name,
@@ -154,7 +152,7 @@ def kb_save_node(state: AgentState) -> AgentState:
             ),
             indicators=[
                 f"failed_attempts:{state.event.failed_attempts}",
-                f"source_ip:{state.event.source_ip}",
+                f"suspect:{state.event.suspect}",
                 *scenario_indicators,
             ],
             mitigations=mitigations,

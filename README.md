@@ -11,7 +11,8 @@ log file and it answers:
 Everything runs on your own machine through [Ollama](https://ollama.com), so logs never
 leave it. The default model fits on a laptop GPU with 4 GB of VRAM.
 
-> **Status:** working prototype for SSH and web access logs, under active development.
+> **Status:** working prototype for SSH, web, `sudo` and firewall logs, under active
+> development.
 
 ## How it works
 
@@ -30,7 +31,7 @@ flowchart TD
 
 | Stage | Role |
 |---|---|
-| **Triage** | Groups events by source IP, applies thresholds and looks for distributed attacks. No LLM call. |
+| **Triage** | Groups events by source IP or user account, applies thresholds and looks for distributed attacks. No LLM call. |
 | **Investigator** | Reads the suspect's timeline and searches the log with tools, then submits a report that cites log lines. |
 | **Verifier** | Looks for an innocent explanation, such as a forgotten password. Confirms the attack or marks it for human review. |
 | **Knowledge base** | Retrieves similar past cases from ChromaDB and stores new ones, but only if they were confirmed. |
@@ -43,7 +44,7 @@ state graph.
 
 Small local models make mistakes, so the system limits what they are trusted with:
 
-- **Code counts, the model interprets.** The suspect IP, the number of attempts and whether
+- **Code counts, the model interprets.** The suspect, the number of attempts and whether
   the attack succeeded are computed in code.
 - **No claim without evidence.** A report that cites a line the model was never shown is
   rejected and sent back to it.
@@ -60,6 +61,10 @@ Small local models make mistakes, so the system limits what they are trusted wit
 |---|---|---|
 | `ssh` | OpenSSH `auth.log` | Brute force, distributed attacks, logins that follow failed attempts |
 | `web` | Nginx/Apache combined access log | SQL injection, cross-site scripting (XSS) |
+| `sudo` | `sudo` and `su` messages in `auth.log` | Root shells, reverse shells, setuid files, deleted logs, password guessing |
+| `firewall` | UFW and iptables messages in the kernel log | Port scans |
+
+The type is detected line by line, so a file may mix them.
 
 ## Getting started
 
@@ -82,8 +87,8 @@ python -m src.agentic_soc.main --seed    # load the initial knowledge base, once
 Analyze one of the sample logs, or pass your own file:
 
 ```bash
-python -m src.agentic_soc.main --log-type ssh --log-file lab/logs/ssh_bruteforce/sample_auth.log
-python -m src.agentic_soc.main --log-type web --log-file lab/logs/web_sqli_xss/sample_access.log
+python -m src.agentic_soc.main --log-file lab/logs/ssh_bruteforce/sample_auth.log
+python -m src.agentic_soc.main --log-file lab/logs/sudo_privesc/sample_auth.log
 ```
 
 ### Dashboard
@@ -122,16 +127,19 @@ bash lab/victims/web-sqli-xss/attack.sh                          # terminal 2
 forgotten password, a backup job with an old password, or a search for "student union
 select board". Results on the held-out split with `granite4.1:3b`, December 2026:
 
-| 63 addresses | Confirmed as attack | Human review | Not flagged |
+| 92 suspects | Confirmed as attack | Human review | Not flagged |
 |---|---:|---:|---:|
-| 34 attackers | **25** | 3 | 6 |
-| 29 innocent | **0** | 21 | 8 |
+| 51 attackers | **32** | 6 | 13 |
+| 41 innocent | **1** | 27 | 13 |
 
-- The rules alone would accuse 21 of the 29 innocent addresses. The agents accuse none of
-  them, and none of the 28 attackers flagged by the rules is lost.
+- The rules alone would accuse 28 of the 41 innocent suspects. The agents accuse one, and
+  none of the 38 attackers flagged by the rules is lost.
 - The price is manual work: most innocent look-alikes end up in human review.
-- The 6 missed attackers were missed by the rules, before any agent saw them: a botnet in
-  which every address tries another username, and two uncommon SQL injections.
+- The 13 missed attackers were missed by the rules, before any agent saw them. Nine belong to
+  distributed attacks: a botnet that rotates usernames, and a port scan spread over several
+  addresses. The others are uncommon SQL injections and ways to open a root shell.
+- Results are better for SSH and web logs than for `sudo` and firewall logs, which were added
+  last.
 - The logs are small, synthetic and written by the same people as the system. Expect lower
   numbers on real data.
 
@@ -172,11 +180,12 @@ python -m pytest
 - [x] Tool-using Investigator with cited evidence
 - [x] Verifier agent that challenges the Investigator's findings
 - [x] Reporter with commands from vetted templates
-- [ ] `sudo` and firewall logs
+- [x] `sudo` and firewall logs, files that mix log types
+- [ ] Linking the stages of one attack: scan, login, privilege escalation
 - [x] Labeled evaluation set
 - [ ] Evaluation on public data
 - [x] Detection of distributed SSH attacks
-- [ ] Detection of botnets that rotate usernames
+- [ ] Detection of botnets that rotate usernames and of distributed port scans
 - [ ] Attacks that span several log files
 
 ## Project layout

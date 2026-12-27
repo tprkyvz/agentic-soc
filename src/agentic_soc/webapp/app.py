@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from ..engine.models import AgentState
-from ..engine.pipeline import analyze_log_text
+from ..engine.pipeline import LOG_TYPES, analyze_log_text
 from ..knowledge_base.storage import count_cases, list_cases
 from ..utils.config import settings
 from ..utils.llm_client import check_ollama_connection
@@ -39,7 +39,7 @@ _MAX_RECENT = 50
 class AnalyzeRequest(BaseModel):
     log_file: str | None = None
     log_text: str | None = None
-    log_type: str = "ssh"
+    log_type: str = "auto"
 
 
 def _summarize(result: dict) -> dict:
@@ -52,7 +52,7 @@ def _summarize(result: dict) -> dict:
 
     return {
         "event_id": state.event.event_id,
-        "source_ip": state.event.source_ip,
+        "suspect": state.event.suspect,
         "target_service": state.event.target_service,
         "failed_attempts": state.event.failed_attempts,
         "successful_attempts": state.event.successful_attempts,
@@ -125,6 +125,8 @@ def api_recent_events() -> list[dict]:
 
 @app.post("/api/analyze")
 def api_analyze(req: AnalyzeRequest) -> list[dict]:
+    if req.log_type not in LOG_TYPES:
+        raise HTTPException(status_code=400, detail=f"Bilinmeyen log türü: {req.log_type}")
     if req.log_file:
         path = (_REPO_ROOT / req.log_file) if not Path(req.log_file).is_absolute() else Path(req.log_file)
         try:

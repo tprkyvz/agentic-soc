@@ -208,7 +208,7 @@
 
   <div class="hero">
     <p class="eyebrow">Agentic SOC · Local Dashboard</p>
-    <h1>SSH ve web güvenlik olaylarını analiz et, bilgi tabanını izle.</h1>
+    <h1>SSH, web, sudo ve firewall loglarını analiz et.</h1>
     <p>Bir log dosyası seç veya log satırı yapıştır; triage → araştırma → doğrulama → rapor zincirini canlı çalıştır.</p>
   </div>
 
@@ -227,10 +227,13 @@
     </div>
 
     <div id="tab-paste" style="display:none;">
-      <label class="field-label" for="pasteLogType">Senaryo</label>
+      <label class="field-label" for="pasteLogType">Log türü</label>
       <select id="pasteLogType" style="margin-bottom:12px;">
-        <option value="ssh">SSH (brute-force)</option>
-        <option value="web">Web (SQLi/XSS)</option>
+        <option value="auto">Otomatik algıla</option>
+        <option value="ssh">SSH</option>
+        <option value="web">Web access log</option>
+        <option value="sudo">sudo / su</option>
+        <option value="firewall">Firewall (UFW, iptables)</option>
       </select>
       <label class="field-label" for="logTextArea">Ham log satırları</label>
       <textarea id="logTextArea" placeholder="Failed password for root from 203.0.113.7 port 51234 ssh2&#10;..."></textarea>
@@ -256,7 +259,7 @@
     <div class="panel">
       <div class="panel-head"><h2>Son Aktivite</h2><button class="btn ghost" id="refreshRecentBtn" type="button" style="padding:5px 11px;font-size:11.5px;">Yenile</button></div>
       <p class="panel-desc" style="margin-bottom:10px;">Bu oturuma özel — sunucu yeniden başlayınca sıfırlanır.</p>
-      <div class="table-scroll"><table id="recentTable"><thead><tr><th>IP</th><th>Servis</th><th>Başarısız</th><th>Seviye</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-scroll"><table id="recentTable"><thead><tr><th>Şüpheli</th><th>Servis</th><th>Başarısız</th><th>Seviye</th></tr></thead><tbody></tbody></table></div>
       <div id="recentEmpty" class="empty-state" style="display:none;">Kayıt yok.</div>
     </div>
   </div>
@@ -393,7 +396,7 @@ async function loadRecent() {
     }
     empty.style.display = 'none';
     tbody.innerHTML = events.map(ev => `<tr>
-      <td class="mono">${esc(ev.source_ip || 'bilinmiyor')}</td>
+      <td class="mono">${esc(ev.suspect)}</td>
       <td>${esc(ev.target_service || '—')}</td>
       <td class="num mono">${ev.failed_attempts}</td>
       <td><span class="verdict ${threatVerdictClass[ev.threat_level] || ''}">${esc(ev.threat_level || '—')}</span></td>
@@ -454,7 +457,7 @@ function renderResults(events) {
     }
     return `<div class="result-card">
       <div class="result-head">
-        <span class="result-ip mono">${esc(ev.source_ip || 'bilinmiyor')}</span>
+        <span class="result-ip mono">${esc(ev.suspect)}</span>
         <span class="verdict ${threatVerdictClass[verdict] || ''}">${esc(verdict)}</span>
       </div>
       <div class="kv-grid">
@@ -490,9 +493,7 @@ async function runAnalysis() {
   if (activeTab === 'file') {
     const file = document.getElementById('logFileSelect').value;
     if (!file) { errorBox.innerHTML = '<div class="alert error"><b>Hata:</b> log dosyası seçilmedi.</div>'; return; }
-    // Senaryo, dosya yoluna göre otomatik belirlenir (örn. .../web_sqli_xss/... -> web).
-    const logType = file.includes('web') ? 'web' : 'ssh';
-    payload = { log_file: file, log_type: logType };
+    payload = { log_file: file };
   } else {
     const text = document.getElementById('logTextArea').value.trim();
     if (!text) { errorBox.innerHTML = '<div class="alert error"><b>Hata:</b> log metni boş.</div>'; return; }

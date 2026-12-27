@@ -27,9 +27,15 @@ class LogTools:
 
     def ip_timeline(self, ip: str) -> str:
         """Activity of one source IP: counts per kind of event and the key lines."""
-        events = [e for e in self._events if e.source_ip == ip.strip()]
+        return self._timeline([e for e in self._events if e.source_ip == ip.strip()], f"source IP {ip!r}")
+
+    def user_timeline(self, username: str) -> str:
+        """The same for one local account, including logins with that name."""
+        return self._timeline([e for e in self._events if e.username == username.strip()], f"username {username!r}")
+
+    def _timeline(self, events: list[Event], suspect: str) -> str:
         if not events:
-            return f"No lines for source IP {ip!r}."
+            return f"No lines for {suspect}."
 
         kinds = [self._kind(e) for e in events]
         counts = ", ".join(f"{kind}={n}" for kind, n in Counter(kinds).items())
@@ -39,7 +45,8 @@ class LogTools:
 
         # A long timeline is shortened, but a rare event in the middle (one accepted
         # login among many failures) must not disappear: keep the first of each kind.
-        first_of_kind = {kinds.index(kind) for kind in dict.fromkeys(kinds)}
+        # There can be more kinds than lines to show; the budget is then used up.
+        first_of_kind = {kinds.index(kind) for kind in list(dict.fromkeys(kinds))[:_MAX_LINES]}
         budget = _MAX_LINES - len(first_of_kind)
         head, tail = budget // 2, budget - budget // 2
         keep = first_of_kind | set(range(head)) | set(range(len(events) - tail, len(events)))
@@ -62,4 +69,8 @@ class LogTools:
     @staticmethod
     def _kind(event: Event) -> str:
         status = event.details.get("status_code")
-        return f"{event.action}/{status}" if status else event.action
+        if status:
+            return f"{event.action}/{status}"
+        if event.log_type == "sudo" and event.signatures:
+            return f"{event.action}/{event.signatures[0]}"
+        return event.action

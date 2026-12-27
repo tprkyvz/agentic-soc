@@ -5,6 +5,10 @@ Desteklenen log formatları:
   - OpenSSH auth.log (syslog formatı)
   - Nginx/Apache combined access log (web SQLi/XSS senaryosu)
   - Docker stream çıktısı (aynı format, prefix farklı olabilir)
+  - sudo and su messages (auth.log)
+  - UFW / iptables messages (kernel log)
+
+parse_any_line picks the parser for each line, for files that mix these.
 """
 
 import re
@@ -39,6 +43,12 @@ _ACCEPTED = re.compile(
     re.IGNORECASE,
 )
 
+# Newer rsyslog versions write "2026-12-17T10:00:00.123456+03:00"
+_ISO_TS = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})")
+
+# The program that wrote a syslog line: "Jun 23 14:05:01 host sshd[123]: ..."
+_SYSLOG_PROGRAM = re.compile(r"^(?:\w{3}\s+\d{1,2}\s+[\d:]{8}|\d{4}-\S+)\s+\S+\s+([\w./-]+)(?:\[\d+\])?:\s*(.*)$")
+
 # Syslog timestamp: "Jun 23 14:05:01"
 _SYSLOG_TS = re.compile(
     r"^(\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})"
@@ -51,6 +61,9 @@ _SYSLOG_TS = re.compile(
 
 def _parse_timestamp(line: str) -> datetime | None:
     """Syslog tarih damgasını parse et; bulunamazsa None döndür."""
+    m = _ISO_TS.match(line)
+    if m:
+        return datetime.fromisoformat(m.group(1))
     m = _SYSLOG_TS.match(line)
     if m:
         try:
@@ -110,9 +123,7 @@ def parse_ssh_line(raw_line: str, source: str = "", line_no: int | None = None) 
 
 
 def parse_ssh_lines(lines: list[str], source: str = "") -> list[Event]:
-    """Birden fazla satırı parse et, None sonuçları filtrele."""
-    events = (parse_ssh_line(line, source, n) for n, line in enumerate(lines, 1))
-    return [e for e in events if e is not None]
+    return parse_lines(parse_ssh_line, lines, source)
 
 
 # ---------------------------------------------------------------------------
@@ -231,6 +242,162 @@ def parse_web_line(raw_line: str, source: str = "", line_no: int | None = None) 
 
 
 def parse_web_lines(lines: list[str], source: str = "") -> list[Event]:
-    """Birden fazla web log satırını parse et, None sonuçları filtrele."""
-    events = (parse_web_line(line, source, n) for n, line in enumerate(lines, 1))
+    return parse_lines(parse_web_line, lines, source)
+
+
+# ---------------------------------------------------------------------------
+# sudo and su
+# ---------------------------------------------------------------------------
+
+# "bob : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/home/bob ; USER=root ; COMMAND=/bin/ls"
+_SUDO = re.compile(
+    r"^\s*(?P<user>[\w.@+-]+\$?) : "
+    r"(?:(?P<attempts>\d+) incorrect password attempts? ; |(?P<denied>user NOT in sudoers|"
+    r"user NOT authorized on host|command not allowed) ; )?"
+    r".*?\bUSER=(?P<target>\S+) ;.*?\bCOMMAND=(?P<command>.*)$"
+)
+# "FAILED SU (to root) bob on pts/0" and "(to root) bob on pts/0"
+_SU = re.compile(r"^(?P<failed>FAILED SU )?\(to (?P<target>\S+)\) (?P<user>[\w.@+-]+\$?) on\b")
+
+_SHELL = r"(?:/\w+)*/(?:ba|z|da|k|c)?sh\b"
+
+# Commands that have no ordinary administrative use when run through sudo.
+_CLEAR_SUDO_PATTERNS: list[tuple[str, re.Pattern]] = [
+    ("reverse_shell", re.compile(r"/dev/(?:tcp|udp)/|\b(?:nc|ncat|netcat)\b.*\s-\w*[ec]\b|\bsocat\b.*\bexec\b", re.IGNORECASE)),
+    ("shell_escape", re.compile(
+        rf"\bfind\b.*-exec\s+{_SHELL}|\b(?:vim?|less|more|man|nmap|awk|gawk|ed)\b.*(?:!\s*(?:/\S*)?sh\b|{_SHELL}|system\()"
+        rf"|\b(?:perl|python[\d.]*|ruby|lua)\b\s+-\w*[ce]\b.*(?:{_SHELL}|pty|system|exec)"
+        rf"|\btar\b.*--checkpoint-action"
+    )),
+    ("setuid_bit", re.compile(r"\bchmod\s+(?:-\S+\s+)*(?:[ugoa]*\+\w*s|0?[4-7][0-7]{3})\b")),
+    ("log_tampering", re.compile(
+        r"\b(?:rm|shred|truncate|unlink)\b.*(?:/var/log/(?:auth|secure|syslog|messages|wtmp|btmp|lastlog|audit)|_history\b)"
+        r"|\bhistory\s+-c\b"
+    )),
+]
+# Commands that attackers use, but administrators as well.
+_AMBIGUOUS_SUDO_PATTERNS: list[tuple[str, re.Pattern]] = [
+    ("shadow_access", re.compile(r"/etc/g?shadow\b")),
+    ("sudoers_change", re.compile(r"/etc/sudoers|\bvisudo\b")),
+    ("account_change", re.compile(r"\b(?:useradd|adduser)\b|\bgpasswd\s+-a\b|\busermod\b.*\b(?:sudo|wheel|root)\b|\bpasswd\s+root\b")),
+    ("ssh_key_change", re.compile(r"\bauthorized_keys\b")),
+    ("security_service_off", re.compile(
+        r"\b(?:stop|disable|mask|kill)\b.*\b(?:auditd|fail2ban|ufw|firewalld|apparmor|rsyslog)\b"
+        r"|\bufw\s+disable\b|\bsetenforce\s+0\b|\biptables\s+(?:-F|--flush)"
+    )),
+    ("remote_script", re.compile(r"\b(?:curl|wget)\b.*\|\s*(?:sudo\s+)?(?:\S*/)?(?:ba|z|da)?sh\b")),
+]
+CLEAR_SUDO_SIGNATURES = {name for name, _ in _CLEAR_SUDO_PATTERNS}
+
+
+def _program(line: str) -> tuple[str | None, str]:
+    """Name of the program that wrote a syslog line, and its message."""
+    m = _SYSLOG_PROGRAM.match(line)
+    return (m.group(1), m.group(2)) if m else (None, line)
+
+
+def parse_sudo_line(raw_line: str, source: str = "", line_no: int | None = None) -> Event | None:
+    """
+    Parse a sudo or su line. There is no source IP: the suspect is the local account.
+
+    Actions: "sudo_command", "sudo_failed" (wrong password; the number is in
+    details["attempts"]), "sudo_denied" (not permitted), "other".
+    """
+    line = raw_line.strip()
+    program, message = _program(line)
+    if program not in ("sudo", "su"):
+        return None
+
+    common = {
+        "source": source, "line_no": line_no, "raw": line,
+        "timestamp": _parse_timestamp(line), "log_type": "sudo",
+    }
+    if program == "su":
+        m = _SU.match(message)
+        if not m:
+            return Event(**common, action="other")
+        return Event(
+            **common,
+            action="sudo_failed" if m["failed"] else "sudo_command",
+            username=m["user"],
+            details={"attempts": 1, "target": m["target"], "command": "su"},
+        )
+
+    m = _SUDO.match(message)
+    if not m:
+        return Event(**common, action="other")
+    action = "sudo_failed" if m["attempts"] else "sudo_denied" if m["denied"] else "sudo_command"
+    return Event(
+        **common,
+        action=action,
+        username=m["user"],
+        signatures=[
+            name for name, pattern in _CLEAR_SUDO_PATTERNS + _AMBIGUOUS_SUDO_PATTERNS if pattern.search(m["command"])
+        ],
+        details={"attempts": int(m["attempts"] or 1), "target": m["target"], "command": m["command"]},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Firewall (UFW, iptables)
+# ---------------------------------------------------------------------------
+
+_FIREWALL_FIELD = re.compile(r"\b(SRC|DST|PROTO|SPT|DPT)=(\S+)")
+_FIREWALL_BLOCKED = re.compile(r"\b(?:BLOCK|DROP|DENY|REJECT)", re.IGNORECASE)
+
+
+def parse_firewall_line(raw_line: str, source: str = "", line_no: int | None = None) -> Event | None:
+    """Parse a UFW or iptables LOG line. Actions: "blocked" and "allowed"."""
+    line = raw_line.strip()
+    program, message = _program(line)
+    if program not in ("kernel", None):
+        return None
+    fields = dict(_FIREWALL_FIELD.findall(message))
+    if not {"SRC", "DST", "PROTO"} <= fields.keys():
+        return None
+    prefix = message.split("IN=", 1)[0]
+    return Event(
+        source=source,
+        line_no=line_no,
+        raw=line,
+        timestamp=_parse_timestamp(line),
+        log_type="firewall",
+        action="blocked" if _FIREWALL_BLOCKED.search(prefix) else "allowed",
+        source_ip=fields["SRC"],
+        details={
+            "target": fields["DST"],
+            "protocol": fields["PROTO"],
+            "source_port": int(fields["SPT"]) if fields.get("SPT", "").isdigit() else None,
+            "port": int(fields["DPT"]) if fields.get("DPT", "").isdigit() else None,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Any of the above
+# ---------------------------------------------------------------------------
+
+def parse_any_line(raw_line: str, source: str = "", line_no: int | None = None) -> Event | None:
+    """
+    Pick the parser by the program that wrote the line, not by its content: a
+    username or a URL could be made to look like a line of another log.
+    """
+    line = raw_line.strip()
+    program, _ = _program(line)
+    if program is None:
+        parsers = (parse_web_line, parse_firewall_line, parse_ssh_line)
+    elif program.startswith("sshd"):
+        parsers = (parse_ssh_line,)
+    else:
+        parsers = (parse_sudo_line, parse_firewall_line)
+    for parse in parsers:
+        event = parse(line, source, line_no)
+        if event:
+            return event
+    return None
+
+
+def parse_lines(parse_line, lines: list[str], source: str = "") -> list[Event]:
+    """Apply one of the line parsers to a whole file, numbering the lines from 1."""
+    events = (parse_line(line, source, n) for n, line in enumerate(lines, 1))
     return [e for e in events if e is not None]

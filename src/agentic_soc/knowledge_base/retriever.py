@@ -67,6 +67,26 @@ def _build_web_query_text(event: SecurityEvent) -> list[str]:
     return parts
 
 
+def _build_sudo_query_text(event: SecurityEvent) -> list[str]:
+    return ["privilege escalation with sudo", *event.indicators[:5]]
+
+
+def _build_firewall_query_text(event: SecurityEvent) -> list[str]:
+    return [
+        "port scan, network service discovery",
+        f"different targets: {len(event.indicators)}",
+        f"blocked connections: {event.failed_attempts}",
+    ]
+
+
+_BUILDERS = {
+    "ssh": _build_ssh_query_text,
+    "web": _build_web_query_text,
+    "sudo": _build_sudo_query_text,
+    "firewall": _build_firewall_query_text,
+}
+
+
 def build_query_text(event: SecurityEvent) -> str:
     """
     SecurityEvent'ten semantik arama için optimal sorgu metni üret.
@@ -76,12 +96,7 @@ def build_query_text(event: SecurityEvent) -> str:
     ("successful login", "brute force") web olaylarının sorgu metnine
     karışıp benzerlik aramasının kalitesini düşürmesin diye.
     """
-    if event.target_service == "web":
-        parts = _build_web_query_text(event)
-    else:
-        parts = _build_ssh_query_text(event)
-
-    return ". ".join(parts)
+    return ". ".join(_BUILDERS[event.target_service](event))
 
 
 def find_similar_cases(

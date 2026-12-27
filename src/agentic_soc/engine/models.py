@@ -59,7 +59,7 @@ class Event(BaseModel):
     line_no: int | None = Field(default=None, description="1-based position in the file or live stream")
     raw: str
     timestamp: datetime | None = Field(default=None, description="None if the line carries no timestamp")
-    log_type: str = Field(description='"ssh" | "web"')
+    log_type: str = Field(description='"ssh" | "web" | "sudo" | "firewall"')
     action: str = Field(description='e.g. "failed_password", "accepted", "sqli_attempt", "benign"')
     source_ip: str | None = None
     username: str | None = None
@@ -79,12 +79,13 @@ class SecurityEvent(BaseModel):
     event_id: str = Field(description="Olayın benzersiz kimliği (UUID)")
     detected_at: datetime = Field(default_factory=datetime.now)
     source_ip: str | None = Field(default=None, description="Saldırgan IP adresi")
-    target_service: str = Field(default="ssh", description="Hedef servis")
+    username: str | None = Field(default=None, description="The suspect if there is no source IP (sudo)")
+    target_service: str = Field(default="ssh", description="Hedef servis; log_type of its events")
     failed_attempts: int = Field(default=0, description="Başarısız/engellenen deneme sayısı")
     successful_attempts: int = Field(default=0, description="Başarılı (etkili olmuş) deneme sayısı")
     indicators: list[str] = Field(
         default_factory=list,
-        description="Senaryoya göre değişen gösterge listesi (SSH: denenen kullanıcı adları, web: eşleşen saldırı imzaları)",
+        description="Senaryoya göre değişen gösterge listesi (SSH: denenen kullanıcı adları, web ve sudo: eşleşen saldırı imzaları, firewall: hedefler)",
     )
     related_ips: list[str] = Field(
         default_factory=list,
@@ -93,6 +94,11 @@ class SecurityEvent(BaseModel):
     time_window_seconds: int = Field(default=60, description="Gözlem zaman penceresi")
     raw_log_entries: list[LogEntry] = Field(default_factory=list, description="Kaynak ham loglar")
     summary: str = Field(default="", description="İnsan okunabilir kısa özet")
+
+    @property
+    def suspect(self) -> str:
+        """The address or local account that is under suspicion."""
+        return self.source_ip or self.username or "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -172,6 +178,14 @@ class AgentState(BaseModel):
     analysis_result: AnalysisResult | None = None
 
     mitigation_result: MitigationResult | None = None
+
+    def own_events(self) -> list[Event]:
+        """The suspect's lines in the log of the affected service."""
+        key = "source_ip" if self.event.source_ip else "username"
+        return [
+            e for e in self.log_events
+            if e.log_type == self.event.target_service and getattr(e, key) == self.event.suspect
+        ]
 
     # Meta
     errors: list[str] = Field(default_factory=list)
