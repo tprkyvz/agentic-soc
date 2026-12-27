@@ -56,7 +56,7 @@ class Event(BaseModel):
     original line, which is what evidence is checked against.
     """
     source: str = Field(default="", description="File path or container name")
-    line_no: int | None = Field(default=None, description="1-based line number; None for live streams")
+    line_no: int | None = Field(default=None, description="1-based position in the file or live stream")
     raw: str
     timestamp: datetime | None = Field(default=None, description="None if the line carries no timestamp")
     log_type: str = Field(description='"ssh" | "web"')
@@ -102,6 +102,16 @@ class TriageResult(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0, description="0-1 arası güven skoru")
 
 
+class InvestigationResult(BaseModel):
+    """Output of the Investigator Agent."""
+    verdict: str = Field(description='"attack" | "not_attack"')
+    attack_type: str = Field(description='e.g. "brute_force", "sql_injection", "none"')
+    outcome: str = Field(description='Set by code: "succeeded" | "failed" | "unproven" | "none"')
+    summary: str
+    evidence: list[Event] = Field(description="Lines the agent read and cited, plus the lines that decide the outcome")
+    steps: list[str] = Field(default_factory=list, description="Tool calls in order")
+
+
 class AnalysisResult(BaseModel):
     """Analyst Agent'ın çıktısı."""
     mitre_technique_id: str = Field(description="MITRE ATT&CK teknik ID'si, örn: T1110.001")
@@ -131,12 +141,18 @@ class AgentState(BaseModel):
     # Girdi
     event: SecurityEvent
 
+    # Every parsed line of the log, not only those of this event's IP
+    log_events: list[Event] = Field(default_factory=list)
+
     # Knowledge Base çıktısı (Triage sonrası, Analyst öncesi)
     kb_results: list[Any] = Field(default_factory=list, description="Benzer geçmiş vakalar (AttackCase nesneleri)")
     kb_context: str = Field(default="", description="LLM prompt'una eklenecek KB bağlamı")
 
     # Triage çıktısı
     triage_result: TriageResult | None = None
+
+    # Investigator output; None if the investigation failed
+    investigation_result: InvestigationResult | None = None
 
     # Analyst çıktısı
     analysis_result: AnalysisResult | None = None

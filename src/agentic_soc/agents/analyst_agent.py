@@ -38,6 +38,21 @@ Use the above past incidents as additional context for your analysis.
 """
 
 
+def _evidence_section(state: AgentState) -> str:
+    """Investigator findings with the cited lines, or the first raw lines if there are none."""
+    inv = state.investigation_result
+    if inv is None:
+        sample = "\n".join(e.raw_log for e in state.event.raw_log_entries[:3])
+        return f"**Raw Log Sample (first 3 entries):**\n{sample or 'No raw logs available'}"
+    lines = "\n".join(f"{e.line_no}: {e.raw}" for e in inv.evidence[:10])
+    return (
+        f"**Investigator Findings:**\n"
+        f"- Verdict: {inv.verdict} ({inv.attack_type}), outcome: {inv.outcome}\n"
+        f"- Summary: {inv.summary}\n\n"
+        f"**Evidence (log lines):**\n{lines}"
+    )
+
+
 def _build_ssh_user_message(state: AgentState) -> str:
     event = state.event
     triage = state.triage_result
@@ -56,8 +71,7 @@ Analyze the following SSH security event:{_kb_section(state)}
 - Threat Level (pre-classified): {triage.threat_level.value if triage else "unknown"}
 - Triage Reason: {triage.reason if triage else "N/A"}
 
-**Raw Log Sample (first 3 entries):**
-{chr(10).join(e.raw_log for e in event.raw_log_entries[:3]) if event.raw_log_entries else "No raw logs available"}
+{_evidence_section(state)}
 
 Provide your analysis as JSON.
 """.strip()
@@ -81,8 +95,7 @@ Analyze the following web application security event:{_kb_section(state)}
 - Threat Level (pre-classified): {triage.threat_level.value if triage else "unknown"}
 - Triage Reason: {triage.reason if triage else "N/A"}
 
-**Raw Log Sample (first 3 entries):**
-{chr(10).join(e.raw_log for e in event.raw_log_entries[:3]) if event.raw_log_entries else "No raw logs available"}
+{_evidence_section(state)}
 
 The matched indicators show whether this is SQL injection, XSS, or another
 web attack pattern. Classify it accordingly (e.g. MITRE T1190 for exploitation

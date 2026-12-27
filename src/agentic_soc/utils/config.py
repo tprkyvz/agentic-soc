@@ -15,7 +15,8 @@ class Settings(BaseSettings):
 
     # Ollama
     ollama_base_url: str = Field(default="http://localhost:11434", description="Ollama API adresi")
-    ollama_model: str = Field(default="llama3.2", description="Kullanılacak Ollama modeli")
+    ollama_model: str = Field(default="granite4.1:3b", description="Kullanılacak Ollama modeli")
+    ollama_num_ctx: int = Field(default=8192, description="Context window; Ollama silently truncates longer prompts")
 
     # Loglama
     log_level: str = Field(default="INFO", description="Log seviyesi")

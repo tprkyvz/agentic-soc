@@ -5,8 +5,9 @@
 
 A working prototype is implemented end-to-end for two scenarios — **SSH
 brute-force** and **web SQL injection / XSS**:
-log ingestion (file or live Docker stream) → rule-based triage → KB similarity
-lookup (RAG) → LLM-based MITRE ATT&CK analysis → LLM-based mitigation advice →
+log ingestion (file or live Docker stream) → rule-based triage → LLM
+investigation with log search tools and cited evidence → KB similarity lookup
+(RAG) → LLM-based MITRE ATT&CK analysis → LLM-based mitigation advice →
 learning the new case back into the knowledge base. See
 [Running the Project](#running-the-project) below.
 
@@ -31,7 +32,7 @@ agentic-soc/
   requirements.txt
 
   src/agentic_soc/      # Main application code (installable package)
-    agents/            # Triage / Analyst / Mitigation / KB agent nodes
+    agents/            # Triage / Investigator / Analyst / Mitigation / KB agent nodes
     engine/            # Pydantic models, LangGraph graph, pipeline, CLI entry (main.py)
     knowledge_base/     # RAG: ChromaDB storage, embeddings, retriever, seeder
     utils/             # Config, Ollama LLM client, log parsers
@@ -61,8 +62,8 @@ Each major directory also has its own `README` to explain its role in the projec
 Prerequisites:
 
 - Python 3.10+, `pip install -r requirements.txt`
-- [Ollama](https://ollama.com) running locally with `llama3.2` and `nomic-embed-text` pulled
-  (`ollama pull llama3.2 && ollama pull nomic-embed-text`)
+- [Ollama](https://ollama.com) running locally with `granite4.1:3b` and `nomic-embed-text` pulled
+  (`ollama pull granite4.1:3b && ollama pull nomic-embed-text`)
 - Docker, only if you want to run the live lab scenario
 - Copy `.env.example` to `.env` and adjust if needed
 
@@ -139,7 +140,7 @@ Then open <http://127.0.0.1:8000>.
   - LLM-based analyst agent that explains/classifies events.
 
 - **Milestone 4 – Multi-Agent Architecture** ✅
-  - Roles split into Triage (rule-based) / Analyst / Mitigation / Knowledge-Base agents.
+  - Roles split into Triage (rule-based) / Investigator (tool-using) / Analyst / Mitigation / Knowledge-Base agents.
   - Orchestrated as a LangGraph state graph in `src/agentic_soc/engine/graph.py`.
 
 - **Milestone 5 – Knowledge Base & RAG** ✅

@@ -275,7 +275,7 @@
     <div class="stack-chips">
       <span class="stack-chip mono">FastAPI</span>
       <span class="stack-chip mono">LangGraph</span>
-      <span class="stack-chip mono">Ollama · llama3.2</span>
+      <span class="stack-chip mono">Ollama</span>
       <span class="stack-chip mono">ChromaDB</span>
     </div>
     <div>127.0.0.1:8000</div>
@@ -409,6 +409,16 @@ function renderResults(events) {
   }
   box.innerHTML = events.map(ev => {
     const verdict = ev.threat_level || 'benign';
+    let investigation = '';
+    if (ev.investigation) {
+      const inv = ev.investigation;
+      investigation = `<div class="mitre-box" style="background:var(--accent-soft);">
+        <div class="mitre-id">Araştırma: ${esc(inv.verdict)} / ${esc(inv.attack_type)} / ${esc(inv.outcome)}</div>
+        <p>${esc(inv.summary)}</p>
+        <div class="commands mono">${inv.evidence.map(e => `<div>${esc(e.line_no)}: ${esc(e.raw)}</div>`).join('')}</div>
+        <p class="mono">${inv.steps.map(esc).join(' → ')}</p>
+      </div>`;
+    }
     let mitre = '';
     if (ev.mitre_technique_id) {
       mitre = `<div class="mitre-box">
@@ -445,6 +455,7 @@ function renderResults(events) {
         <div><div class="k">Göstergeler</div><div class="v">${esc((ev.indicators || []).slice(0,5).join(', ') || '—')}</div></div>
       </div>
       <p class="reason">${esc(ev.triage_reason)}</p>
+      ${investigation}
       ${mitre}
       ${mitigation}
     </div>`;

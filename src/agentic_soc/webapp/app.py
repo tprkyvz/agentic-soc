@@ -46,6 +46,7 @@ def _summarize(result: dict) -> dict:
     """AgentState dict'inden dashboard'a gönderilecek küçük JSON özeti çıkar."""
     state = AgentState(**result)
     triage = state.triage_result
+    investigation = state.investigation_result
     analysis = state.analysis_result
     mitigation = state.mitigation_result
 
@@ -59,6 +60,7 @@ def _summarize(result: dict) -> dict:
         "threat_level": triage.threat_level.value if triage else None,
         "confidence": triage.confidence if triage else None,
         "triage_reason": triage.reason if triage else None,
+        "investigation": investigation.model_dump() if investigation else None,
         "mitre_technique_id": analysis.mitre_technique_id if analysis else None,
         "mitre_technique_name": analysis.mitre_technique_name if analysis else None,
         "attack_description": analysis.attack_description if analysis else None,

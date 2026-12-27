@@ -137,6 +137,7 @@ def _print_report(state_dict: dict) -> None:
     """AgentState dict'ini güzel bir rapor olarak terminale bas."""
     state = AgentState(**state_dict)
     triage = state.triage_result
+    investigation = state.investigation_result
     analysis = state.analysis_result
     mitigation = state.mitigation_result
 
@@ -164,6 +165,16 @@ def _print_report(state_dict: dict) -> None:
     t.add_row("Göstergeler", ", ".join(state.event.indicators[:5]) or "—")
     t.add_row("Triage Gerekçesi", triage.reason)
     console.print(t)
+
+    if investigation:
+        inv_text = Text()
+        inv_text.append(f"{investigation.verdict} / {investigation.attack_type} / {investigation.outcome}\n", style="bold")
+        inv_text.append(f"{investigation.summary}\n\nKanıt satırları:\n")
+        for e in investigation.evidence:
+            inv_text.append(f"  {e.line_no}: {e.raw}\n", style="dim")
+        inv_text.append(f"\nAdımlar: {' → '.join(investigation.steps)}", style="dim")
+        console.print()
+        console.print(Panel(inv_text, title="[bold magenta]🕵️  Araştırma[/bold magenta]", border_style="magenta"))
 
     # MALICIOUS/SUSPICIOUS ise detaylar
     if triage.threat_level != ThreatLevel.BENIGN and analysis:
@@ -219,15 +230,18 @@ def analyze_log_text(text: str, source: str = "upload", log_type: str = "ssh") -
     Konsola basmaz – CLI dışı çağıranlar (örn. dashboard API) için kullanılır.
     """
     parse_lines, group = _scenario(log_type)
-    security_events = group(parse_lines(text.splitlines(), source))
-    return [soc_graph.invoke(AgentState(event=event).model_dump()) for event in security_events]
+    parsed = parse_lines(text.splitlines(), source)
+    return [
+        soc_graph.invoke(AgentState(event=event, log_events=parsed).model_dump())
+        for event in group(parsed)
+    ]
 
 
-def _run_on_events(security_events: list[SecurityEvent]) -> None:
+def _run_on_events(security_events: list[SecurityEvent], parsed: list[Event]) -> None:
     """SecurityEvent listesini graph'tan geçir ve raporları bas."""
     for event in security_events:
         console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | IP: {event.source_ip} | Başarısız: {event.failed_attempts}[/dim]")
-        initial_state = AgentState(event=event).model_dump()
+        initial_state = AgentState(event=event, log_events=parsed).model_dump()
         result = soc_graph.invoke(initial_state)
         _print_report(result)
 
@@ -251,7 +265,7 @@ def run_file_mode(log_file: str, log_type: str = "ssh") -> None:
         return
 
     console.print(f"[dim]{len(parsed)} olay parse edildi.[/dim]")
-    _run_on_events(group(parsed))
+    _run_on_events(group(parsed), parsed)
 
 
 def run_docker_mode(container_name: str | None = None, log_type: str = "ssh") -> None:
@@ -281,11 +295,11 @@ def run_docker_mode(container_name: str | None = None, log_type: str = "ssh") ->
     _, group = _scenario(log_type)
 
     def _flush() -> None:
-        _run_on_events(group(window_buffer, LogSource.DOCKER_STREAM))
+        _run_on_events(group(window_buffer, LogSource.DOCKER_STREAM), window_buffer)
         window_buffer.clear()
 
     try:
-        for line_bytes in container.logs(stream=True, follow=True, tail=0):
+        for line_no, line_bytes in enumerate(container.logs(stream=True, follow=True, tail=0), 1):
             line = line_bytes.decode("utf-8", errors="ignore").strip()
             if not line:
                 continue
@@ -295,7 +309,7 @@ def run_docker_mode(container_name: str | None = None, log_type: str = "ssh") ->
             if not is_web and not any(kw in line.lower() for kw in keywords):
                 continue
 
-            ev = parse_line(line, container_name)
+            ev = parse_line(line, container_name, line_no)
             if ev:
                 window_buffer.append(ev)
 
