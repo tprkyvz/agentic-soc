@@ -152,9 +152,8 @@ class AgentState(BaseModel):
     # Every parsed line of the log, not only those of this event's IP
     log_events: list[Event] = Field(default_factory=list)
 
-    # Knowledge Base çıktısı (Triage sonrası, Analyst öncesi)
+    # Knowledge Base çıktısı (Verifier sonrası, Reporter öncesi)
     kb_results: list[Any] = Field(default_factory=list, description="Benzer geçmiş vakalar (AttackCase nesneleri)")
-    kb_context: str = Field(default="", description="LLM prompt'una eklenecek KB bağlamı")
 
     # Triage çıktısı
     triage_result: TriageResult | None = None
@@ -165,10 +164,9 @@ class AgentState(BaseModel):
     # Verifier output; None means the case is unverified
     verification_result: VerificationResult | None = None
 
-    # Analyst çıktısı
+    # Reporter çıktısı
     analysis_result: AnalysisResult | None = None
 
-    # Mitigation çıktısı
     mitigation_result: MitigationResult | None = None
 
     # Meta

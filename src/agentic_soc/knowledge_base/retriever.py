@@ -107,28 +107,3 @@ def find_similar_cases(
     filtered = [(case, score) for case, score in results if score >= min_similarity]
 
     return filtered
-
-
-def format_kb_context(cases: list[tuple[AttackCase, float]]) -> str:
-    """
-    Bulunan vakaları LLM prompt'una eklenecek metin bloğuna dönüştür.
-
-    Returns:
-        LLM'e gönderilecek bağlam metni, yoksa boş string
-    """
-    if not cases:
-        return ""
-
-    lines = ["RELEVANT PAST INCIDENTS FROM KNOWLEDGE BASE:"]
-    for i, (case, score) in enumerate(cases, 1):
-        lines.append(
-            f"\n[Case {i}] {case.title} (similarity: {score:.0%})\n"
-            f"  MITRE: {case.mitre_technique_id} – {case.mitre_technique_name}\n"
-            f"  Severity: {case.severity.value.upper()}\n"
-            f"  Description: {case.description}\n"
-            f"  Key Indicators: {', '.join(case.indicators[:4])}\n"
-            f"  Effective Mitigations: {', '.join(case.mitigations[:4])}"
-            + (f"\n  Resolution Time: {case.resolution_time_hours}h" if case.resolution_time_hours else "")
-        )
-
-    return "\n".join(lines)

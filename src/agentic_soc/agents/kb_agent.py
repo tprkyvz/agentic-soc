@@ -9,7 +9,7 @@ agents/kb_agent.py – Knowledge Base Agent.
 from __future__ import annotations
 
 from ..engine.models import AgentState, AnalysisResult, ThreatLevel
-from ..knowledge_base.retriever import find_similar_cases, format_kb_context
+from ..knowledge_base.retriever import find_similar_cases
 from ..knowledge_base.schemas import AttackCase, AttackType, Severity
 from ..knowledge_base.storage import save_case, count_cases
 
@@ -52,7 +52,7 @@ _KEYWORD_TO_ATTACK_TYPE: list[tuple[str, AttackType]] = [
 
 def _infer_attack_type(analysis: AnalysisResult) -> AttackType:
     """
-    Analyst'in ürettiği MITRE teknik ID'sinden (ve gerekirse açıklama
+    Rapordaki MITRE teknik ID'sinden (ve gerekirse açıklama
     metninden) en uygun AttackType'ı çıkar. Hiçbiri eşleşmezse UNKNOWN döner.
     """
     technique_id = analysis.mitre_technique_id or ""
@@ -86,18 +86,15 @@ def kb_query_node(state: AgentState) -> AgentState:
     # KB boşsa atla
     if count_cases() == 0:
         state.kb_results = []
-        state.kb_context = ""
         return state
 
     try:
         results = find_similar_cases(state.event, n_results=3, min_similarity=0.25)
         state.kb_results = [case for case, _ in results]
-        state.kb_context = format_kb_context(results)
     except Exception as e:
         # KB hatası tüm pipeline'ı durdurmamalı
         state.errors.append(f"KB Query: {e}")
         state.kb_results = []
-        state.kb_context = ""
 
     return state
 
