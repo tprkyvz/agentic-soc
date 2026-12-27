@@ -22,6 +22,7 @@ from ..engine.models import AgentState, Event, VerificationResult
 from ..utils.llm_client import get_llm
 from ..utils.network import is_internal
 from ..utils.parsers import CLEAR_SUDO_SIGNATURES, decode_url, find_signatures
+from ..utils.progress import emit
 from .triage_agent import MANY_SUDO_SIGNATURES
 
 # What a person who mistypes or forgets a password can plausibly produce.
@@ -241,8 +242,11 @@ def verifier_node(state: AgentState) -> AgentState:
     """LangGraph node. Without an investigation or on failure, the case stays unverified."""
     if state.investigation_result is None:
         return state
+    emit("Verifier", "masum bir açıklama arıyor")
     try:
-        state.verification_result = verify(state)
+        result = state.verification_result = verify(state)
+        emit("Verifier", f"{'doğruladı' if result.status == 'confirmed' else 'insan incelemesi istedi'}: {result.reason}")
     except Exception as e:
         state.errors.append(f"Verifier: {e}")
+        emit("Verifier", "doğrulamayı tamamlayamadı")
     return state

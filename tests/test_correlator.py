@@ -65,7 +65,7 @@ def test_whole_attack(summary):
         ("Kimlik bilgisi çalma", "T1003.008", 26), ("İz silme", "T1685.006", 27),
     ]
     assert incident.summary == "A story."
-    assert "Step 5: deploy: deleted security logs\nResult: the attacker logged in and used sudo" in summary[0]
+    assert "Step 5: deploy: deleted security logs\nResult: the attacker logged in and ran commands as root" in summary[0]
     assert any("deploy" in action for action in incident.actions)
 
 
@@ -73,6 +73,12 @@ def test_failed_attack_is_not_told_as_a_break_in(summary):
     failures = login("02:10:00", "deploy", failures=12)[:-1]
     assert len(incidents(scan("02:00:00"), failures)) == 1
     assert summary[0].endswith("Result: there is no proof that the attacker gained access")
+
+
+def test_refused_commands_are_not_told_as_root_access(summary):
+    refused = sudo("02:12:00", "deploy", ROOT_SHELL)[0].replace("TTY=", "user NOT in sudoers ; TTY=")
+    assert len(incidents(login("02:10:00", "deploy", failures=12), [refused])) == 1
+    assert summary[0].endswith("the attempts to become root were refused")
 
 
 def test_quiet_login_gains_meaning_from_what_follows():

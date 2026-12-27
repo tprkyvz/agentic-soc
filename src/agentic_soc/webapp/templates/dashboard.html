@@ -168,6 +168,13 @@
   .bar-row:last-child { margin-bottom: 0; }
   .bar-row .bar-label { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar-row .dot2 { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .live-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 8px; }
+  .live-log { max-height: 340px; overflow-y: auto; margin-top: 12px; font-size: 13px; }
+  .live-suspect { margin: 12px 0 4px; font-weight: 700; }
+  .live-suspect:first-child { margin-top: 0; }
+  .live-step { display: grid; grid-template-columns: 132px 1fr; gap: 10px; padding: 3px 0; color: var(--ink-2); }
+  .live-step b { color: var(--ink); }
+  .live-step:last-child { color: var(--ink); }
   .bar-track { background: var(--surface-2); border-radius: 5px; height: 9px; overflow: hidden; }
   .bar-fill { height: 100%; border-radius: 5px; transition: width .3s ease; }
   .bar-row .bar-count { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
@@ -244,6 +251,13 @@
       <span class="hint" id="runHint"></span>
     </div>
     <div id="errorBox"></div>
+  </div>
+
+  <div class="panel" id="livePanel" style="display:none;">
+    <div class="panel-head"><h2>Agent'lar</h2></div>
+    <div class="live-head"><span id="liveNow"></span><span class="mono" id="liveCount"></span></div>
+    <div class="bar-track"><div class="bar-fill" id="liveBar" style="width:0;background:var(--accent)"></div></div>
+    <div class="live-log" id="liveLog" role="log"></div>
   </div>
 
   <div class="panel">
@@ -428,7 +442,7 @@ function renderIncident(inc) {
 function renderResults({ incidents, events }) {
   const box = document.getElementById('results');
   if (!events.length) {
-    box.innerHTML = '<div class="empty-state">Bu log için ilgili bir olay bulunamadı.</div>';
+    box.innerHTML = '<div class="empty-state">İlk vaka bitince burada görünecek.</div>';
     return;
   }
   box.innerHTML = incidents.map(renderIncident).join('') + events.map(ev => {
@@ -503,6 +517,83 @@ function setSource(tab) {
   document.getElementById('tab-paste').style.display = tab === 'paste' ? 'block' : 'none';
 }
 
+const agentIcons = {
+  'Triage': '🚦', 'Investigator': '🕵️', 'Verifier': '⚖️', 'Knowledge base': '📚', 'Reporter': '📄', 'Correlator': '🔗',
+};
+const threatOrder = { malicious: 0, suspicious: 1, benign: 2 };
+
+/* Shows the steps of the agents while they work. */
+const live = {
+  start() {
+    document.getElementById('livePanel').style.display = 'block';
+    document.getElementById('liveLog').innerHTML = '';
+    document.getElementById('liveCount').textContent = '';
+    this.progress('Log okunuyor…', 0);
+  },
+  progress(text, percent) {
+    document.getElementById('liveNow').textContent = text;
+    document.getElementById('liveBar').style.width = `${percent}%`;
+  },
+  append(html) {
+    const log = document.getElementById('liveLog');
+    // Follow the newest line, unless the user has scrolled up to read.
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+    log.insertAdjacentHTML('beforeend', html);
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  },
+  suspect({ suspect, service, number, total }) {
+    this.progress(`${suspect} inceleniyor`, 100 * (number - 1) / total);
+    document.getElementById('liveCount').textContent = `${number} / ${total}`;
+    this.append(`<div class="live-suspect mono">${esc(suspect)} · ${esc(service)}</div>`);
+  },
+  step({ agent, text }) {
+    if (agent === 'Correlator') this.progress('Vakalar birleştiriliyor', 100);
+    this.append(`<div class="live-step"><b>${agentIcons[agent] || ''} ${esc(agent)}</b><span>${esc(text)}</span></div>`);
+  },
+};
+
+/* The API answers with one JSON object per line, as soon as something happens. */
+async function readMessages(res, onMessage) {
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const lines = (rest + value).split('\n');
+    rest = lines.pop();
+    lines.filter(Boolean).forEach(line => onMessage(JSON.parse(line)));
+  }
+}
+
+async function analyze(payload) {
+  const res = await fetch('/api/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error((body && body.detail) || `HTTP ${res.status}`);
+  }
+  const results = { incidents: [], events: [] };
+  live.start();
+  renderResults(results);
+  await readMessages(res, ({ type, data }) => {
+    if (type === 'suspect') live.suspect(data);
+    else if (type === 'step') live.step(data);
+    else if (type === 'error') throw new Error(data);
+    else {
+      if (type === 'incident') results.incidents.push(data);
+      else {
+        results.events.push(data);
+        results.events.sort((a, b) => threatOrder[a.threat_level] - threatOrder[b.threat_level]);
+      }
+      renderResults(results);
+    }
+  }).catch(e => { live.progress('Analiz durdu', 0); throw e; });
+  live.progress('Analiz tamamlandı', 100);
+}
+
 async function runAnalysis() {
   const btn = document.getElementById('runBtn');
   const label = document.getElementById('runBtnLabel');
@@ -525,15 +616,10 @@ async function runAnalysis() {
   errorBox.innerHTML = '';
   btn.disabled = true;
   label.innerHTML = '<span class="spinner"></span> Analiz ediliyor…';
-  hint.textContent = 'Şüpheli olaylar için yerel LLM çağrılıyor, biraz sürebilir.';
+  hint.textContent = 'Biten vakalar aşağıda görünür.';
 
   try {
-    const results = await api('/api/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    renderResults(results);
+    await analyze(payload);
     await Promise.all([loadRecent(), loadKB(), loadStatus()]);
   } catch (e) {
     errorBox.innerHTML = `<div class="alert error"><b>Hata:</b> ${esc(e.message)}</div>`;

@@ -12,15 +12,16 @@ Sonra tarayıcıda: http://127.0.0.1:8000
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
-from ..agents.correlator_agent import find_incidents
-from ..engine.models import AgentState
-from ..engine.pipeline import LOG_TYPES, analyze_log_text
+from ..engine.models import AgentState, Event, SecurityEvent
+from ..engine.pipeline import LOG_TYPES, load_events, stream_analysis
 from ..knowledge_base.storage import count_cases, list_cases
 from ..utils.config import settings
 from ..utils.llm_client import check_ollama_connection
@@ -61,7 +62,7 @@ def _summarize(result: dict) -> dict:
         "threat_level": triage.threat_level.value if triage else None,
         "confidence": triage.confidence if triage else None,
         "triage_reason": triage.reason if triage else None,
-        "investigation": investigation.model_dump() if investigation else None,
+        "investigation": investigation.model_dump(mode="json") if investigation else None,
         "verification": state.verification_result.model_dump() if state.verification_result else None,
         "mitre_technique_id": analysis.mitre_technique_id if analysis else None,
         "mitre_technique_name": analysis.mitre_technique_name if analysis else None,
@@ -125,7 +126,7 @@ def api_recent_events() -> list[dict]:
 
 
 @app.post("/api/analyze")
-def api_analyze(req: AnalyzeRequest) -> dict:
+def api_analyze(req: AnalyzeRequest) -> StreamingResponse:
     if req.log_type not in LOG_TYPES:
         raise HTTPException(status_code=400, detail=f"Bilinmeyen log türü: {req.log_type}")
     if req.log_file:
@@ -145,11 +146,19 @@ def api_analyze(req: AnalyzeRequest) -> dict:
     else:
         raise HTTPException(status_code=400, detail="log_file veya log_text belirtilmeli")
 
-    raw_results = analyze_log_text(text, source=source, log_type=req.log_type)
-    if not raw_results:
+    security_events, parsed = load_events(text, source, req.log_type)
+    if not security_events:
         raise HTTPException(status_code=422, detail="İlgili log satırı bulunamadı")
+    return StreamingResponse(_messages(security_events, parsed), media_type="application/x-ndjson")
 
-    summaries = [_summarize(r) for r in raw_results]
-    _recent_events[:0] = summaries
-    del _recent_events[_MAX_RECENT:]
-    return {"incidents": [incident.model_dump() for incident in find_incidents(raw_results)], "events": summaries}
+
+def _messages(security_events: list[SecurityEvent], parsed: list[Event]) -> Iterator[str]:
+    """The run as one JSON object per line: {"type": ..., "data": ...}, see stream_analysis."""
+    for kind, data in stream_analysis(security_events, parsed):
+        if kind == "case":
+            data = _summarize(data)
+            _recent_events.insert(0, data)
+            del _recent_events[_MAX_RECENT:]
+        elif kind == "incident":
+            data = data.model_dump(mode="json")
+        yield json.dumps({"type": kind, "data": data}, ensure_ascii=False, default=str) + "\n"

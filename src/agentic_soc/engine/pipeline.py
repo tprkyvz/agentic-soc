@@ -6,11 +6,15 @@ engine/pipeline.py – Ana pipeline: log ingestor + graph orkestrasyonu + çıkt
   - docker: Docker container stream (canlı lab)
 """
 
+import queue
+import threading
 import uuid
 from collections import defaultdict
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 from rich.console import Console
 from rich.markup import escape
@@ -23,6 +27,7 @@ from .models import AgentState, Event, Incident, LogEntry, LogSource, SecurityEv
 from .graph import soc_graph
 from ..agents.correlator_agent import find_incidents
 from ..utils.config import settings
+from ..utils.progress import listener
 from ..utils.parsers import (
     parse_any_line, parse_firewall_line, parse_lines, parse_ssh_line, parse_sudo_line, parse_web_line,
 )
@@ -360,6 +365,13 @@ def _print_incident(incident: Incident) -> None:
 # Log kaynakları
 # ---------------------------------------------------------------------------
 
+def load_events(text: str, source: str, log_type: str = "auto") -> tuple[list[SecurityEvent], list[Event]]:
+    """Parse a log: the suspects, and every parsed line."""
+    parse, group = _scenario(log_type)
+    parsed = parse(text.splitlines(), source)
+    return group(parsed), parsed
+
+
 def _scenario(log_type: str):
     """Return the (parse_lines, group) functions for a log type. Raises KeyError if it is unknown."""
     return partial(parse_lines, _LINE_PARSERS[log_type]), _group_events
@@ -369,14 +381,59 @@ def analyze_log_text(text: str, source: str = "upload", log_type: str = "auto") 
     """
     Ham log metnini parse edip graph'tan geçir, AgentState dict listesi döndür.
 
-    Konsola basmaz – CLI dışı çağıranlar (örn. dashboard API) için kullanılır.
+    Konsola basmaz – CLI dışı çağıranlar için kullanılır.
     """
-    parse, group = _scenario(log_type)
-    parsed = parse(text.splitlines(), source)
-    return [
-        soc_graph.invoke(AgentState(event=event, log_events=parsed).model_dump())
-        for event in group(parsed)
-    ]
+    security_events, parsed = load_events(text, source, log_type)
+    return [_investigate(event, parsed) for event in security_events]
+
+
+def _investigate(event: SecurityEvent, parsed: list[Event]) -> dict:
+    """Run the graph for one suspect."""
+    return soc_graph.invoke(AgentState(event=event, log_events=parsed).model_dump())
+
+
+def stream_analysis(security_events: list[SecurityEvent], parsed: list[Event]) -> Iterator[tuple[str, Any]]:
+    """
+    Analyze the suspects one by one and yield what happens as (kind, data):
+
+        ("suspect", {...})   the next suspect, with its number and the total
+        ("step", {...})      an agent did something
+        ("case", state)      a suspect is finished
+        ("incident", Incident)
+        ("error", message)   the run stopped early
+
+    The work runs in its own thread, so steps arrive while the model is still busy.
+    It stops after the current suspect if the caller stops reading.
+    """
+    items: queue.Queue = queue.Queue()
+    stopped = threading.Event()
+
+    def work() -> None:
+        with listener(lambda agent, text: items.put(("step", {"agent": agent, "text": text}))):
+            try:
+                results = []
+                for number, event in enumerate(security_events, 1):
+                    if stopped.is_set():
+                        return
+                    items.put(("suspect", {
+                        "suspect": event.suspect, "service": event.target_service,
+                        "number": number, "total": len(security_events),
+                    }))
+                    results.append(_investigate(event, parsed))
+                    items.put(("case", results[-1]))
+                for incident in find_incidents(results):
+                    items.put(("incident", incident))
+            except Exception as e:
+                items.put(("error", str(e)))
+            finally:
+                items.put(None)
+
+    threading.Thread(target=work, name="analysis", daemon=True).start()
+    try:
+        while (item := items.get()) is not None:
+            yield item
+    finally:
+        stopped.set()
 
 
 def _run_on_events(security_events: list[SecurityEvent], parsed: list[Event]) -> None:
@@ -384,8 +441,7 @@ def _run_on_events(security_events: list[SecurityEvent], parsed: list[Event]) ->
     results = []
     for event in security_events:
         console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | Şüpheli: {event.suspect} | Başarısız: {event.failed_attempts}[/dim]")
-        initial_state = AgentState(event=event, log_events=parsed).model_dump()
-        result = soc_graph.invoke(initial_state)
+        result = _investigate(event, parsed)
         _print_report(result)
         results.append(result)
     for incident in find_incidents(results):

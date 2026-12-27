@@ -13,6 +13,7 @@ from ..engine.models import AgentState, SecurityEvent, ThreatLevel, TriageResult
 from ..utils.config import settings
 from ..utils.network import is_internal
 from ..utils.parsers import CLEAR_SUDO_SIGNATURES
+from ..utils.progress import emit
 
 
 def _triage_ssh(event: SecurityEvent) -> TriageResult:
@@ -202,6 +203,7 @@ _RULES = {"ssh": _triage_ssh, "web": _triage_web, "sudo": _triage_sudo, "firewal
 def triage_node(state: AgentState) -> AgentState:
     """LangGraph düğümü: Triage. Senaryoya göre uygun kural setine yönlendirir."""
     state.triage_result = _RULES[state.event.target_service](state.event)
+    emit("Triage", f"{state.triage_result.threat_level.value}: {state.triage_result.reason}")
     return state
 
 

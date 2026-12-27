@@ -10,6 +10,7 @@ import re
 
 from ..engine.models import AgentState, AnalysisResult, Event
 from ..utils.llm_client import quick_invoke
+from ..utils.progress import emit
 from . import playbooks
 
 _MAX_SUMMARY = 900
@@ -161,6 +162,7 @@ def reporter_node(state: AgentState) -> AgentState:
     service = state.event.target_service
     attack_type = _attack_type(state)
     outcome = state.investigation_result.outcome if state.investigation_result else "none"
+    emit("Reporter", "raporu yazıyor")
 
     try:
         summary = checked_summary(_SYSTEM_PROMPT, _facts(state, status, attack_type))

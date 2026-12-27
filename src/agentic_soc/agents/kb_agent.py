@@ -12,6 +12,7 @@ from ..engine.models import AgentState, AnalysisResult, ThreatLevel
 from ..knowledge_base.retriever import find_similar_cases
 from ..knowledge_base.schemas import AttackCase, AttackType, Severity
 from ..knowledge_base.storage import save_case, count_cases
+from ..utils.progress import emit
 
 # MITRE ATT&CK teknik ID öneki → AttackType eşlemesi.
 # Prefix, alt teknikleri de kapsayacak şekilde eşleşir (örn. "T1110" → "T1110.001").
@@ -91,6 +92,7 @@ def kb_query_node(state: AgentState) -> AgentState:
     try:
         results = find_similar_cases(state.event, n_results=3, min_similarity=0.25)
         state.kb_results = [case for case, _ in results]
+        emit("Knowledge base", f"{len(results)} benzer geçmiş vaka buldu")
     except Exception as e:
         # KB hatası tüm pipeline'ı durdurmamalı
         state.errors.append(f"KB Query: {e}")
@@ -159,6 +161,7 @@ def kb_save_node(state: AgentState) -> AgentState:
         )
 
         save_case(new_case)
+        emit("Knowledge base", "doğrulanan vakayı kaydetti")
 
     except Exception as e:
         state.errors.append(f"KB Save: {e}")

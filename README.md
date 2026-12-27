@@ -102,8 +102,9 @@ python -m src.agentic_soc.main --log-file lab/logs/attack_chain/sample_syslog.lo
 python -m src.agentic_soc.webapp
 ```
 
-Open <http://127.0.0.1:8000> to pick a sample log or paste log lines, and to see each
-investigation with its evidence. The analysis history is kept in memory only.
+Open <http://127.0.0.1:8000> to pick a sample log or paste log lines. The page shows live
+what every agent is doing, each finished investigation with its evidence, and the attacks
+that span several log types. The analysis history is kept in memory only.
 
 The interface and the recommended actions are in Turkish; the model writes in English.
 

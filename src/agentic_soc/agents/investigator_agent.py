@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, create_model
 
 from ..engine.models import AgentState, Event, InvestigationResult, SecurityEvent
 from ..utils.llm_client import get_llm
+from ..utils.progress import emit
 from .log_tools import LogTools
 
 _MAX_STEPS = 6
@@ -72,6 +73,13 @@ class UserTimeline(BaseModel):
 class SearchLogs(BaseModel):
     """Search all log lines for a plain text, case-insensitive (not a regex). Returns numbered lines."""
     text: str
+
+
+_PROGRESS = {
+    "IpTimeline": "{} adresinin zaman çizelgesini okuyor",
+    "UserTimeline": "{} hesabının zaman çizelgesini okuyor",
+    "SearchLogs": "logda “{}” arıyor",
+}
 
 
 def _report_model(service: str) -> type[BaseModel]:
@@ -194,6 +202,7 @@ def investigate(state: AgentState) -> InvestigationResult:
                     evidence = {n: tools.seen[n] for n in report.evidence_lines}
                     evidence |= {e.line_no: e for e in decisive[:_MAX_DECISIVE]}
                     is_attack = report.attack_type != "not_an_attack"
+                    emit("Investigator", f"kararını verdi: {report.attack_type if is_attack else 'saldırı değil'}")
                     return InvestigationResult(
                         verdict="attack" if is_attack else "not_attack",
                         attack_type=report.attack_type if is_attack else "none",
@@ -203,12 +212,14 @@ def investigate(state: AgentState) -> InvestigationResult:
                         steps=steps,
                     )
                 output = run[name](**args)
+                emit("Investigator", _PROGRESS[name].format(*args.values()))
             except KeyError:
                 output = f"Unknown tool: {name}"
             except (TypeError, AttributeError) as e:
                 output = f"Invalid arguments for {name}: {e}"
             except ValueError as e:
                 output = str(e)
+                emit("Investigator", "raporu geçersiz bulundu, düzeltiyor")
             messages.append(ToolMessage(content=output, tool_call_id=call["id"]))
 
     raise RuntimeError(f"no valid report after {_MAX_STEPS} steps ({' -> '.join(steps) or 'no tool calls'})")
@@ -216,8 +227,10 @@ def investigate(state: AgentState) -> InvestigationResult:
 
 def investigator_node(state: AgentState) -> AgentState:
     """LangGraph node. On failure the pipeline continues without an investigation."""
+    emit("Investigator", f"{state.event.suspect} için araştırmaya başladı")
     try:
         state.investigation_result = investigate(state)
     except Exception as e:
         state.errors.append(f"Investigator: {e}")
+        emit("Investigator", "araştırmayı tamamlayamadı")
     return state
