@@ -41,3 +41,6 @@ checkpoints/
 # Local AI assistant instructions
 CLAUDE.md
 .claude/
+
+# Presentation material
+sunum/

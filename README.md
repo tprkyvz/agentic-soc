@@ -16,6 +16,8 @@ leave it. The default model fits on a laptop GPU with 4 GB of VRAM.
 > **Status:** working prototype for SSH, web, `sudo` and firewall logs, under active
 > development.
 
+![The incident view joins a port scan, a password attack and root commands into one timeline](docs/images/incident.png)
+
 ## How it works
 
 ```mermaid
@@ -105,6 +107,8 @@ python -m src.agentic_soc.webapp
 Open <http://127.0.0.1:8000> to pick a sample log or paste log lines. The page shows live
 what every agent is doing, each finished investigation with its evidence, and the attacks
 that span several log types. The analysis history is kept in memory only.
+
+![The dashboard shows every step of the agents while they work](docs/images/agents-live.png)
 
 The interface and the recommended actions are in Turkish; the model writes in English.
 

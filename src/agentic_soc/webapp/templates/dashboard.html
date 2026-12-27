@@ -413,7 +413,7 @@ async function loadRecent() {
       <td class="mono">${esc(ev.suspect)}</td>
       <td>${esc(ev.target_service || '—')}</td>
       <td class="num mono">${ev.failed_attempts}</td>
-      <td><span class="verdict ${threatVerdictClass[ev.threat_level] || ''}">${esc(ev.threat_level || '—')}</span></td>
+      <td><span lang="en" class="verdict ${threatVerdictClass[ev.threat_level] || ''}">${esc(ev.threat_level || '—')}</span></td>
     </tr>`).join('');
   } catch (e) { /* sessizce geç */ }
 }
@@ -493,7 +493,7 @@ function renderResults({ incidents, events }) {
     return `<div class="result-card">
       <div class="result-head">
         <span class="result-ip mono">${esc(ev.suspect)}</span>
-        <span class="verdict ${threatVerdictClass[verdict] || ''}">${esc(verdict)}</span>
+        <span lang="en" class="verdict ${threatVerdictClass[verdict] || ''}">${esc(verdict)}</span>
       </div>
       <div class="kv-grid">
         <div><div class="k">Servis</div><div class="v">${esc(ev.target_service || '—')}</div></div>
