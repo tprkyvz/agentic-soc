@@ -42,6 +42,29 @@ class LogEntry(BaseModel):
     source: str = Field(description="Log kaynağı (container adı, dosya yolu vs.)")
     raw_log: str = Field(description="Ham log satırı")
     log_source_type: LogSource = Field(default=LogSource.DOCKER_STREAM)
+    line_no: int | None = Field(default=None, description="1-based line number in the source file")
+
+
+# ---------------------------------------------------------------------------
+# Parsed log line, common to every log type
+# ---------------------------------------------------------------------------
+
+class Event(BaseModel):
+    """
+    One parsed log line. Every parser returns this shape, so later stages do
+    not depend on the log type. `source` and `line_no` point back to the
+    original line, which is what evidence is checked against.
+    """
+    source: str = Field(default="", description="File path or container name")
+    line_no: int | None = Field(default=None, description="1-based line number; None for live streams")
+    raw: str
+    timestamp: datetime | None = Field(default=None, description="None if the line carries no timestamp")
+    log_type: str = Field(description='"ssh" | "web"')
+    action: str = Field(description='e.g. "failed_password", "accepted", "sqli_attempt", "benign"')
+    source_ip: str | None = None
+    username: str | None = None
+    signatures: list[str] = Field(default_factory=list, description="Matched attack signatures")
+    details: dict[str, Any] = Field(default_factory=dict, description="Fields specific to the log type")
 
 
 # ---------------------------------------------------------------------------

@@ -10,44 +10,32 @@ Desteklenen log formatları:
 import re
 import urllib.parse
 from datetime import datetime
-from dataclasses import dataclass, field
 
-
-# ---------------------------------------------------------------------------
-# Veri yapısı
-# ---------------------------------------------------------------------------
-
-@dataclass
-class ParsedSSHEvent:
-    """Tek bir SSH log satırından çıkarılan bilgiler."""
-
-    raw: str                          # Orijinal ham log satırı
-    timestamp: datetime               # Parse edilen zaman damgası (yoksa şimdiki zaman)
-    event_type: str                   # "failed_password" | "invalid_user" | "accepted" | "other"
-    ip_address: str | None = None     # Kaynak IP
-    username: str | None = None       # Denenen kullanıcı adı
-    port: str | None = None           # Bağlantı portu
+from ..engine.models import Event
 
 
 # ---------------------------------------------------------------------------
 # Regex kalıpları
 # ---------------------------------------------------------------------------
 
+# The username is attacker-controlled and may itself contain " from <ip> port <n>".
+# The greedy (.*) makes the last occurrence win, which is the one sshd wrote.
+
 # Örnek: "Failed password for root from 192.168.1.100 port 54321 ssh2"
 _FAILED_PASSWORD = re.compile(
-    r"Failed password for (?:invalid user )?(\S+) from ([\d.]+) port (\d+)",
+    r"Failed password for (?:invalid user )?(.*) from (\S+) port (\d+)",
     re.IGNORECASE,
 )
 
 # Örnek: "Invalid user admin from 192.168.1.100 port 54321"
 _INVALID_USER = re.compile(
-    r"Invalid user (\S+) from ([\d.]+) port (\d+)",
+    r"Invalid user (.*) from (\S+) port (\d+)",
     re.IGNORECASE,
 )
 
 # Örnek: "Accepted password for bedian from 10.0.0.1 port 22 ssh2"
 _ACCEPTED = re.compile(
-    r"Accepted (?:password|publickey) for (\S+) from ([\d.]+) port (\d+)",
+    r"Accepted (?:password|publickey) for (.*) from (\S+) port (\d+)",
     re.IGNORECASE,
 )
 
@@ -61,8 +49,8 @@ _SYSLOG_TS = re.compile(
 # Parse fonksiyonları
 # ---------------------------------------------------------------------------
 
-def _parse_timestamp(line: str) -> datetime:
-    """Syslog tarih damgasını parse et; bulunamazsa şimdiki zamanı döndür."""
+def _parse_timestamp(line: str) -> datetime | None:
+    """Syslog tarih damgasını parse et; bulunamazsa None döndür."""
     m = _SYSLOG_TS.match(line)
     if m:
         try:
@@ -71,96 +59,65 @@ def _parse_timestamp(line: str) -> datetime:
             return datetime.strptime(f"{datetime.now().year} {ts_str}", "%Y %b %d %H:%M:%S")
         except ValueError:
             pass
-    return datetime.now()
+    return None
 
 
-def parse_ssh_line(raw_line: str) -> ParsedSSHEvent | None:
+_SSH_PATTERNS: list[tuple[str, re.Pattern]] = [
+    ("failed_password", _FAILED_PASSWORD),
+    ("invalid_user", _INVALID_USER),
+    ("accepted", _ACCEPTED),
+]
+
+
+def parse_ssh_line(raw_line: str, source: str = "", line_no: int | None = None) -> Event | None:
     """
     Tek bir SSH log satırını parse et.
 
     Args:
         raw_line: Ham log satırı (syslog formatı veya Docker stream çıktısı)
+        source:   Dosya yolu veya container adı
+        line_no:  Kaynaktaki satır numarası (1'den başlar)
 
     Returns:
-        ParsedSSHEvent nesnesi ya da ilgisiz bir satırsa None
+        Event nesnesi ya da ilgisiz bir satırsa None
     """
     line = raw_line.strip()
     if not line:
         return None
 
-    timestamp = _parse_timestamp(line)
+    common = {
+        "source": source, "line_no": line_no, "raw": line,
+        "timestamp": _parse_timestamp(line), "log_type": "ssh",
+    }
 
-    # Başarısız şifre denemesi
-    m = _FAILED_PASSWORD.search(line)
-    if m:
-        return ParsedSSHEvent(
-            raw=line,
-            timestamp=timestamp,
-            event_type="failed_password",
-            username=m.group(1),
-            ip_address=m.group(2),
-            port=m.group(3),
-        )
-
-    # Geçersiz kullanıcı
-    m = _INVALID_USER.search(line)
-    if m:
-        return ParsedSSHEvent(
-            raw=line,
-            timestamp=timestamp,
-            event_type="invalid_user",
-            username=m.group(1),
-            ip_address=m.group(2),
-            port=m.group(3),
-        )
-
-    # Başarılı giriş
-    m = _ACCEPTED.search(line)
-    if m:
-        return ParsedSSHEvent(
-            raw=line,
-            timestamp=timestamp,
-            event_type="accepted",
-            username=m.group(1),
-            ip_address=m.group(2),
-            port=m.group(3),
-        )
+    for action, pattern in _SSH_PATTERNS:
+        m = pattern.search(line)
+        if m:
+            return Event(
+                **common,
+                action=action,
+                username=m.group(1) or None,
+                source_ip=m.group(2),
+                details={"port": m.group(3)},
+            )
 
     # SSH ile ilgili ama kategorize edilemeyen satır
     lower = line.lower()
     if any(kw in lower for kw in ("sshd", "ssh", "auth")):
-        return ParsedSSHEvent(raw=line, timestamp=timestamp, event_type="other")
+        return Event(**common, action="other")
 
     return None
 
 
-def parse_ssh_lines(lines: list[str]) -> list[ParsedSSHEvent]:
+def parse_ssh_lines(lines: list[str], source: str = "") -> list[Event]:
     """Birden fazla satırı parse et, None sonuçları filtrele."""
-    results = []
-    for line in lines:
-        event = parse_ssh_line(line)
-        if event is not None:
-            results.append(event)
-    return results
+    events = (parse_ssh_line(line, source, n) for n, line in enumerate(lines, 1))
+    return [e for e in events if e is not None]
 
 
 # ---------------------------------------------------------------------------
 # Web (Nginx/Apache combined access log) parse desteği
 # ---------------------------------------------------------------------------
-
-@dataclass
-class ParsedWebEvent:
-    """Tek bir web erişim log satırından çıkarılan bilgiler."""
-
-    raw: str
-    timestamp: datetime
-    ip_address: str | None
-    method: str | None
-    path: str | None
-    status_code: int | None
-    event_type: str                                 # "sqli_attempt" | "xss_attempt" | "benign"
-    matched_signatures: list[str] = field(default_factory=list)
-
 
 # Nginx'in varsayılan "main" log_format'ı (Apache "combined" ile aynı yapıda):
 #   $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"
@@ -183,7 +140,8 @@ _SQLI_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("boolean_tautology", re.compile(
         rf"\b(?:or|and)\b{_SEP}+['\"]?\d+['\"]?{_SEP}*=\s*['\"]?\d+['\"]?", re.IGNORECASE
     )),
-    ("sql_comment_terminator", re.compile(r"--\s|--$|/\*.*?\*/\s*--?", re.IGNORECASE)),
+    # "&" ends the parameter value, so "admin'--&pass=x" is a terminator too.
+    ("sql_comment_terminator", re.compile(r"--(?=\s|&|$)|/\*.*?\*/\s*--?", re.IGNORECASE)),
     ("stacked_query", re.compile(r";\s*(?:drop|delete|update|insert|alter)\b", re.IGNORECASE)),
     ("sleep_benchmark", re.compile(r"\b(?:sleep|benchmark|pg_sleep|waitfor\s+delay)\s*\(", re.IGNORECASE)),
     ("information_schema", re.compile(r"information_schema|sysobjects|syscolumns", re.IGNORECASE)),
@@ -200,25 +158,25 @@ _XSS_PATTERNS: list[tuple[str, re.Pattern]] = [
 ]
 
 
-def _parse_web_timestamp(ts_str: str) -> datetime:
-    """Nginx $time_local damgasını parse et; bulunamazsa şimdiki zamanı döndür."""
+def _parse_web_timestamp(ts_str: str) -> datetime | None:
+    """Nginx $time_local damgasını parse et; bulunamazsa None döndür."""
     try:
         return datetime.strptime(ts_str, _WEB_TS_FORMAT)
     except ValueError:
-        return datetime.now()
+        return None
 
 
-def parse_web_line(raw_line: str) -> ParsedWebEvent | None:
+def parse_web_line(raw_line: str, source: str = "", line_no: int | None = None) -> Event | None:
     """
     Tek bir Nginx/Apache combined access log satırını parse et.
 
-    Path+query bir kere decode edilip (urllib.parse.unquote) imza taraması
+    Path+query bir kere decode edilip (unquote_plus; "+" boşluk sayılır) imza taraması
     tek bir geçişte yapılır – hem düz metin hem yüzde-kodlu (%27, %3Cscript%3E)
     payload'lar aynı desenlerle yakalanır. Çift kodlama (%2527 vb.) bu sürümde
     yakalanmaz, bilinen bir sınırlamadır.
 
     Returns:
-        ParsedWebEvent nesnesi ya da satır formatı eşleşmiyorsa None.
+        Event nesnesi ya da satır formatı eşleşmiyorsa None.
     """
     line = raw_line.strip()
     if not line:
@@ -228,7 +186,7 @@ def parse_web_line(raw_line: str) -> ParsedWebEvent | None:
     if not m:
         return None
 
-    decoded_path = urllib.parse.unquote(m.group("path") or "", errors="replace")
+    decoded_path = urllib.parse.unquote_plus(m.group("path") or "", errors="replace")
 
     matched: list[str] = [name for name, pattern in _SQLI_PATTERNS if pattern.search(decoded_path)]
     event_type = "sqli_attempt" if matched else "benign"
@@ -239,24 +197,24 @@ def parse_web_line(raw_line: str) -> ParsedWebEvent | None:
         if event_type == "benign":
             event_type = "xss_attempt"
 
-    status_str = m.group("status")
-    return ParsedWebEvent(
+    return Event(
+        source=source,
+        line_no=line_no,
         raw=line,
         timestamp=_parse_web_timestamp(m.group("ts")),
-        ip_address=m.group("ip"),
-        method=m.group("method"),
-        path=m.group("path"),
-        status_code=int(status_str) if status_str else None,
-        event_type=event_type,
-        matched_signatures=matched,
+        log_type="web",
+        action=event_type,
+        source_ip=m.group("ip"),
+        signatures=matched,
+        details={
+            "method": m.group("method"),
+            "path": m.group("path"),
+            "status_code": int(m.group("status")),
+        },
     )
 
 
-def parse_web_lines(lines: list[str]) -> list[ParsedWebEvent]:
+def parse_web_lines(lines: list[str], source: str = "") -> list[Event]:
     """Birden fazla web log satırını parse et, None sonuçları filtrele."""
-    results = []
-    for line in lines:
-        event = parse_web_line(line)
-        if event is not None:
-            results.append(event)
-    return results
+    events = (parse_web_line(line, source, n) for n, line in enumerate(lines, 1))
+    return [e for e in events if e is not None]

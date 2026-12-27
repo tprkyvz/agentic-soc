@@ -17,10 +17,10 @@ from rich.table import Table
 from rich import box
 from rich.text import Text
 
-from .models import AgentState, LogEntry, LogSource, SecurityEvent, ThreatLevel
+from .models import AgentState, Event, LogEntry, LogSource, SecurityEvent, ThreatLevel
 from .graph import soc_graph
 from ..utils.config import settings
-from ..utils.parsers import parse_ssh_line, ParsedSSHEvent, parse_web_line, ParsedWebEvent
+from ..utils.parsers import parse_ssh_line, parse_ssh_lines, parse_web_line, parse_web_lines
 
 console = Console()
 
@@ -29,40 +29,31 @@ console = Console()
 # Olay oluşturma: Birden fazla ham log → tek SecurityEvent
 # ---------------------------------------------------------------------------
 
-def _group_ssh_events_from_parsed(
-    parsed_events: list[ParsedSSHEvent],
-    raw_entries: list[LogEntry],
-    source: str,
-) -> list[SecurityEvent]:
-    """
-    Parse edilmiş SSH olaylarını IP bazında grupla ve SecurityEvent listesi döndür.
+def _to_log_entries(events: list[Event], source_type: LogSource) -> list[LogEntry]:
+    return [
+        LogEntry(source=e.source, raw_log=e.raw, log_source_type=source_type, line_no=e.line_no)
+        for e in events
+    ]
 
-    parsed_events ve raw_entries indeks bazında birebir eşleşir (aynı satırdan
-    üretilirler); bu eşleşme IP'ye göre ham logları doğru olaya bağlamak için
-    kullanılır (IP metnini ham log içinde arayarak eşleştirmek yanlış IP'lerin
-    birbirine karışmasına yol açabiliyordu, örn. "10.0.0.5" ile "10.0.0.55").
-    """
+
+def _group_ssh_events(
+    parsed_events: list[Event], source_type: LogSource = LogSource.FILE
+) -> list[SecurityEvent]:
+    """Parse edilmiş SSH olaylarını IP bazında grupla ve SecurityEvent listesi döndür."""
     # OpenSSH, olmayan bir kullanıcı için hem "Invalid user" hem de
     # "Failed password for invalid user" satırı basar – aynı deneme için iki
-    # ayrı ParsedSSHEvent üretilir. Sadece "failed_password" sayılmalı, yoksa
+    # ayrı Event üretilir. Sadece "failed_password" sayılmalı, yoksa
     # başarısız giriş sayısı gerçek değerin ~2 katına çıkar (bkz. triage eşiği).
-    by_ip: dict[str, list[ParsedSSHEvent]] = defaultdict(list)
-    raw_by_ip: dict[str, list[LogEntry]] = defaultdict(list)
-    for ev, raw in zip(parsed_events, raw_entries):
-        if ev.event_type == "other":
-            continue
-        key = ev.ip_address or "unknown"
-        by_ip[key].append(ev)
-        raw_by_ip[key].append(raw)
+    by_ip: dict[str, list[Event]] = defaultdict(list)
+    for ev in parsed_events:
+        if ev.action != "other":
+            by_ip[ev.source_ip or "unknown"].append(ev)
 
     security_events = []
     for ip, events in by_ip.items():
-        failed = sum(1 for e in events if e.event_type == "failed_password")
-        success = sum(1 for e in events if e.event_type == "accepted")
+        failed = sum(1 for e in events if e.action == "failed_password")
+        success = sum(1 for e in events if e.action == "accepted")
         usernames = list(dict.fromkeys(e.username for e in events if e.username))  # sıralı unique
-
-        # IP'ye ait ham loglar (indeks eşleşmesiyle doğru gruplanmış)
-        ip_raw = raw_by_ip[ip]
 
         summary = (
             f"{failed} başarısız, {success} başarılı giriş – "
@@ -78,7 +69,7 @@ def _group_ssh_events_from_parsed(
                 successful_attempts=success,
                 indicators=usernames,
                 time_window_seconds=settings.triage_time_window_seconds,
-                raw_log_entries=ip_raw,
+                raw_log_entries=_to_log_entries(events, source_type),
                 summary=summary,
             )
         )
@@ -86,10 +77,8 @@ def _group_ssh_events_from_parsed(
     return security_events
 
 
-def _group_web_events_from_parsed(
-    parsed_events: list[ParsedWebEvent],
-    raw_entries: list[LogEntry],
-    source: str,
+def _group_web_events(
+    parsed_events: list[Event], source_type: LogSource = LogSource.FILE
 ) -> list[SecurityEvent]:
     """
     Parse edilmiş web (SQLi/XSS) olaylarını IP bazında grupla ve SecurityEvent listesi döndür.
@@ -100,25 +89,19 @@ def _group_web_events_from_parsed(
     sonuçlanması demektir. Hiç kötü niyetli imza taşımayan (tamamen temiz
     trafik üreten) IP'ler için hiçbir SecurityEvent oluşturulmaz.
     """
-    by_ip: dict[str, list[ParsedWebEvent]] = defaultdict(list)
-    raw_by_ip: dict[str, list[LogEntry]] = defaultdict(list)
-    for ev, raw in zip(parsed_events, raw_entries):
-        if ev.event_type == "benign":
-            continue
-        key = ev.ip_address or "unknown"
-        by_ip[key].append(ev)
-        raw_by_ip[key].append(raw)
+    by_ip: dict[str, list[Event]] = defaultdict(list)
+    for ev in parsed_events:
+        if ev.action != "benign":
+            by_ip[ev.source_ip or "unknown"].append(ev)
 
     security_events = []
     for ip, events in by_ip.items():
-        failed = sum(1 for e in events if e.status_code != 200)
-        success = sum(1 for e in events if e.status_code == 200)
+        failed = sum(1 for e in events if e.details["status_code"] != 200)
+        success = sum(1 for e in events if e.details["status_code"] == 200)
         indicators = list(dict.fromkeys(
-            f"{e.event_type.replace('_attempt', '')}: {sig}"
-            for e in events for sig in e.matched_signatures
+            f"{e.action.replace('_attempt', '')}: {sig}"
+            for e in events for sig in e.signatures
         ))
-
-        ip_raw = raw_by_ip[ip]
 
         summary = (
             f"{failed} engellenen, {success} başarılı (200) kötü niyetli istek – "
@@ -134,7 +117,7 @@ def _group_web_events_from_parsed(
                 successful_attempts=success,
                 indicators=indicators,
                 time_window_seconds=settings.triage_time_window_seconds,
-                raw_log_entries=ip_raw,
+                raw_log_entries=_to_log_entries(events, source_type),
                 summary=summary,
             )
         )
@@ -222,28 +205,11 @@ def _print_report(state_dict: dict) -> None:
 # Log kaynakları
 # ---------------------------------------------------------------------------
 
-def _parse_ssh_lines(lines: list[str], source: str) -> tuple[list[ParsedSSHEvent], list[LogEntry]]:
-    """Ham SSH log satırlarını parse et; parsed ve raw_entries indeks bazında eşleşir."""
-    parsed: list[ParsedSSHEvent] = []
-    raw_entries: list[LogEntry] = []
-    for line in lines:
-        ev = parse_ssh_line(line)
-        if ev:
-            parsed.append(ev)
-            raw_entries.append(LogEntry(source=source, raw_log=line, log_source_type=LogSource.FILE))
-    return parsed, raw_entries
-
-
-def _parse_web_lines(lines: list[str], source: str) -> tuple[list[ParsedWebEvent], list[LogEntry]]:
-    """Ham web access log satırlarını parse et; parsed ve raw_entries indeks bazında eşleşir."""
-    parsed: list[ParsedWebEvent] = []
-    raw_entries: list[LogEntry] = []
-    for line in lines:
-        ev = parse_web_line(line)
-        if ev:
-            parsed.append(ev)
-            raw_entries.append(LogEntry(source=source, raw_log=line, log_source_type=LogSource.FILE))
-    return parsed, raw_entries
+def _scenario(log_type: str):
+    """Return the (parse_lines, group) functions for a log type."""
+    if log_type == "web":
+        return parse_web_lines, _group_web_events
+    return parse_ssh_lines, _group_ssh_events
 
 
 def analyze_log_text(text: str, source: str = "upload", log_type: str = "ssh") -> list[dict]:
@@ -252,18 +218,8 @@ def analyze_log_text(text: str, source: str = "upload", log_type: str = "ssh") -
 
     Konsola basmaz – CLI dışı çağıranlar (örn. dashboard API) için kullanılır.
     """
-    lines = text.splitlines()
-    if log_type == "web":
-        parsed, raw_entries = _parse_web_lines(lines, source)
-        if not parsed:
-            return []
-        security_events = _group_web_events_from_parsed(parsed, raw_entries, source)
-    else:
-        parsed, raw_entries = _parse_ssh_lines(lines, source)
-        if not parsed:
-            return []
-        security_events = _group_ssh_events_from_parsed(parsed, raw_entries, source)
-
+    parse_lines, group = _scenario(log_type)
+    security_events = group(parse_lines(text.splitlines(), source))
     return [soc_graph.invoke(AgentState(event=event).model_dump()) for event in security_events]
 
 
@@ -287,20 +243,15 @@ def run_file_mode(log_file: str, log_type: str = "ssh") -> None:
     lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
     console.print(f"[dim]{len(lines)} satır okundu.[/dim]")
 
-    if log_type == "web":
-        parsed, raw_entries = _parse_web_lines(lines, str(path))
-        group_fn = _group_web_events_from_parsed
-    else:
-        parsed, raw_entries = _parse_ssh_lines(lines, str(path))
-        group_fn = _group_ssh_events_from_parsed
+    parse_lines, group = _scenario(log_type)
+    parsed = parse_lines(lines, str(path))
 
     if not parsed:
         console.print("[yellow]İlgili log satırı bulunamadı.[/yellow]")
         return
 
     console.print(f"[dim]{len(parsed)} olay parse edildi.[/dim]")
-    security_events = group_fn(parsed, raw_entries, str(path))
-    _run_on_events(security_events)
+    _run_on_events(group(parsed))
 
 
 def run_docker_mode(container_name: str | None = None, log_type: str = "ssh") -> None:
@@ -323,17 +274,15 @@ def run_docker_mode(container_name: str | None = None, log_type: str = "ssh") ->
     console.print("[dim]Durdurmak için Ctrl+C[/dim]\n")
 
     # Pencere bazlı gruplama için buffer
-    window_buffer: list[ParsedSSHEvent] | list[ParsedWebEvent] = []
-    raw_buffer: list[LogEntry] = []
+    window_buffer: list[Event] = []
     window_start = datetime.now()
     window_seconds = settings.triage_time_window_seconds
-    group_fn = _group_web_events_from_parsed if is_web else _group_ssh_events_from_parsed
+    parse_line = parse_web_line if is_web else parse_ssh_line
+    _, group = _scenario(log_type)
 
     def _flush() -> None:
-        security_events = group_fn(window_buffer, raw_buffer, container_name)
-        _run_on_events(security_events)
+        _run_on_events(group(window_buffer, LogSource.DOCKER_STREAM))
         window_buffer.clear()
-        raw_buffer.clear()
 
     try:
         for line_bytes in container.logs(stream=True, follow=True, tail=0):
@@ -346,10 +295,9 @@ def run_docker_mode(container_name: str | None = None, log_type: str = "ssh") ->
             if not is_web and not any(kw in line.lower() for kw in keywords):
                 continue
 
-            ev = parse_web_line(line) if is_web else parse_ssh_line(line)
+            ev = parse_line(line, container_name)
             if ev:
                 window_buffer.append(ev)
-                raw_buffer.append(LogEntry(source=container_name, raw_log=line))
 
             # Zaman penceresi dolduğunda işle
             if (datetime.now() - window_start).seconds >= window_seconds and window_buffer:

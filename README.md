@@ -98,6 +98,13 @@ python -m src.agentic_soc.main --source docker --log-type web   # in one termina
 bash lab/victims/web-sqli-xss/attack.sh                            # in another terminal
 ```
 
+Run the tests (no Ollama or Docker needed):
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ### Local Dashboard
 
 A FastAPI dashboard runs the same pipeline from a browser instead of the CLI —
