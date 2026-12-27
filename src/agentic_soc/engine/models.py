@@ -112,6 +112,12 @@ class InvestigationResult(BaseModel):
     steps: list[str] = Field(default_factory=list, description="Tool calls in order")
 
 
+class VerificationResult(BaseModel):
+    """Output of the Verifier Agent."""
+    status: str = Field(description='"confirmed" | "disputed" (a human should review the case)')
+    reason: str
+
+
 class AnalysisResult(BaseModel):
     """Analyst Agent'ın çıktısı."""
     mitre_technique_id: str = Field(description="MITRE ATT&CK teknik ID'si, örn: T1110.001")
@@ -153,6 +159,9 @@ class AgentState(BaseModel):
 
     # Investigator output; None if the investigation failed
     investigation_result: InvestigationResult | None = None
+
+    # Verifier output; None means the case is unverified
+    verification_result: VerificationResult | None = None
 
     # Analyst çıktısı
     analysis_result: AnalysisResult | None = None

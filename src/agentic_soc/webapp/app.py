@@ -61,6 +61,7 @@ def _summarize(result: dict) -> dict:
         "confidence": triage.confidence if triage else None,
         "triage_reason": triage.reason if triage else None,
         "investigation": investigation.model_dump() if investigation else None,
+        "verification": state.verification_result.model_dump() if state.verification_result else None,
         "mitre_technique_id": analysis.mitre_technique_id if analysis else None,
         "mitre_technique_name": analysis.mitre_technique_name if analysis else None,
         "attack_description": analysis.attack_description if analysis else None,

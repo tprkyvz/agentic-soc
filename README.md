@@ -22,17 +22,19 @@ flowchart TD
     T -->|benign| D[Discard]
     T -->|suspicious or malicious| I[Investigator: LLM + tools]
     I <-->|timeline, search| E[(Parsed log)]
-    I --> A[Analyst: LLM]
+    I --> V[Verifier: rules + LLM]
+    V --> A[Analyst: LLM]
     K[(Knowledge base)] -->|similar cases| A
     A --> M[Mitigation: LLM]
-    M -->|new case| K
+    M -->|confirmed case| K
 ```
 
 | Stage | Role |
 |---|---|
 | **Triage** | Groups events by source IP and applies thresholds. No LLM call. |
 | **Investigator** | Reads the suspect's timeline and searches the log with tools, then submits a report that cites log lines. |
-| **Knowledge base** | Retrieves similar past cases from ChromaDB and stores the new one. |
+| **Verifier** | Looks for an innocent explanation, such as a forgotten password. Confirms the attack or marks it for human review. |
+| **Knowledge base** | Retrieves similar past cases from ChromaDB and stores new ones, but only if they were confirmed. |
 | **Analyst** | Maps the findings to MITRE ATT&CK and explains intent and impact. |
 | **Mitigation** | Suggests immediate, short-term and long-term actions. |
 
@@ -49,7 +51,7 @@ Small local models make mistakes, so the system limits what they are trusted wit
   rejected and sent back to it.
 - **Logs are untrusted input.** An attacker controls usernames and URLs, and can hide
   instructions for the model in them. A model verdict never lowers the threat level set by
-  the rules.
+  the rules, and the Verifier can ask for a human review but never clears a suspect.
 
 ## Supported logs
 
@@ -126,8 +128,10 @@ python -m pytest
 
 - **Review suggested commands before running them.** The model writes them, and some have
   been harmful.
-- Innocent activity can be reported as an attack, for example a user who mistypes a
-  password several times and then logs in.
+- Innocent activity can still be reported as an attack. Typical cases, such as a mistyped
+  password or an article about JavaScript, are marked for human review.
+- A slow attacker who tries a single username a few times looks like a forgetful user and
+  is marked for review instead of confirmed.
 - Accuracy has only been checked on a few small synthetic logs, not on real-world data.
 - Double-encoded payloads and payloads in request bodies are not detected.
 - The live SSH scenario (`lab/victims/ssh-bruteforce`) needs work: its script does not send
@@ -138,7 +142,7 @@ python -m pytest
 - [x] Rule-based triage, MITRE ATT&CK analysis and mitigation advice
 - [x] Knowledge base with retrieval of similar cases
 - [x] Tool-using Investigator with cited evidence
-- [ ] Verifier agent that challenges the Investigator's findings
+- [x] Verifier agent that challenges the Investigator's findings
 - [ ] Reporter that selects commands from vetted templates
 - [ ] `sudo` and firewall logs
 - [ ] Labeled evaluation set, including public data
@@ -148,7 +152,7 @@ python -m pytest
 
 ```text
 src/agentic_soc/
-  agents/           Triage, Investigator, Analyst, Mitigation and knowledge base nodes
+  agents/           Triage, Investigator, Verifier, Analyst, Mitigation and knowledge base nodes
   engine/           Data models, LangGraph graph, pipeline
   knowledge_base/   ChromaDB storage, embeddings, retrieval, seed cases
   utils/            Configuration, Ollama client, log parsers

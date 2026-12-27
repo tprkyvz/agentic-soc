@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich import box
@@ -175,6 +176,13 @@ def _print_report(state_dict: dict) -> None:
         inv_text.append(f"\nAdımlar: {' → '.join(investigation.steps)}", style="dim")
         console.print()
         console.print(Panel(inv_text, title="[bold magenta]🕵️  Araştırma[/bold magenta]", border_style="magenta"))
+
+    verification = state.verification_result
+    if verification:
+        if verification.status == "confirmed":
+            console.print(f"[bold red]✔ Doğrulandı:[/bold red] {escape(verification.reason)}")
+        else:
+            console.print(f"[bold yellow]⚠ İnsan incelemesi gerekli:[/bold yellow] {escape(verification.reason)}")
 
     # MALICIOUS/SUSPICIOUS ise detaylar
     if triage.threat_level != ThreatLevel.BENIGN and analysis:

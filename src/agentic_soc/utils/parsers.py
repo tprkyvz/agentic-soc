@@ -158,6 +158,15 @@ _XSS_PATTERNS: list[tuple[str, re.Pattern]] = [
 ]
 
 
+def find_signatures(text: str) -> dict[str, list[str]]:
+    """Names of the attack signatures in already decoded text, keyed by action. Empty if none match."""
+    found = {
+        action: [name for name, pattern in patterns if pattern.search(text)]
+        for action, patterns in (("sqli_attempt", _SQLI_PATTERNS), ("xss_attempt", _XSS_PATTERNS))
+    }
+    return {action: names for action, names in found.items() if names}
+
+
 def _parse_web_timestamp(ts_str: str) -> datetime | None:
     """Nginx $time_local damgasını parse et; bulunamazsa None döndür."""
     try:
@@ -188,14 +197,7 @@ def parse_web_line(raw_line: str, source: str = "", line_no: int | None = None) 
 
     decoded_path = urllib.parse.unquote_plus(m.group("path") or "", errors="replace")
 
-    matched: list[str] = [name for name, pattern in _SQLI_PATTERNS if pattern.search(decoded_path)]
-    event_type = "sqli_attempt" if matched else "benign"
-
-    xss_matched = [name for name, pattern in _XSS_PATTERNS if pattern.search(decoded_path)]
-    if xss_matched:
-        matched = matched + xss_matched
-        if event_type == "benign":
-            event_type = "xss_attempt"
+    found = find_signatures(decoded_path)
 
     return Event(
         source=source,
@@ -203,9 +205,9 @@ def parse_web_line(raw_line: str, source: str = "", line_no: int | None = None) 
         raw=line,
         timestamp=_parse_web_timestamp(m.group("ts")),
         log_type="web",
-        action=event_type,
+        action=next(iter(found), "benign"),  # SQLi wins if both match
         source_ip=m.group("ip"),
-        signatures=matched,
+        signatures=[name for names in found.values() for name in names],
         details={
             "method": m.group("method"),
             "path": m.group("path"),

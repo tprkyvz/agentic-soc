@@ -2,7 +2,7 @@
 engine/graph.py – LangGraph ajan grafı tanımı (KB destekli).
 
 Akış:
-  START → triage → investigator → kb_query → analyst → mitigation → kb_save → END
+  START → triage → investigator → verifier → kb_query → analyst → mitigation → kb_save → END
               ↓
     (benign ise discard)
 """
@@ -12,6 +12,7 @@ from langgraph.graph import StateGraph, START, END
 from .models import AgentState
 from ..agents.triage_agent import triage_node, triage_router
 from ..agents.investigator_agent import investigator_node
+from ..agents.verifier_agent import verifier_node
 from ..agents.analyst_agent import analyst_node
 from ..agents.mitigation_agent import mitigation_node
 from ..agents.kb_agent import kb_query_node, kb_save_node
@@ -39,20 +40,22 @@ def build_graph():
     Düğümler:
         triage     – Kural tabanlı ilk filtre
         investigator – LLM searches the log with tools and cites evidence
+        verifier   – Confirms the accusation or marks it for human review
         kb_query   – Benzer geçmiş vakaları KB'den çek (RAG)
         analyst    – LLM ile derin analiz (KB bağlamıyla)
         mitigation – LLM ile önlem önerileri
-        kb_save    – Tamamlanan vakayı KB'ye kaydet (öğrenme)
+        kb_save    – Doğrulanan vakayı KB'ye kaydet (öğrenme)
         discard    – Benign olaylar için erken çıkış
 
     Akış:
         START → triage → (benign) discard → END
-                       → (suspicious/malicious) investigator → kb_query → analyst → mitigation → kb_save → END
+                       → (suspicious/malicious) investigator → verifier → kb_query → analyst → mitigation → kb_save → END
     """
     graph = StateGraph(dict)
 
     graph.add_node("triage", _wrap(triage_node))
     graph.add_node("investigator", _wrap(investigator_node))
+    graph.add_node("verifier", _wrap(verifier_node))
     graph.add_node("kb_query", _wrap(kb_query_node))
     graph.add_node("analyst", _wrap(analyst_node))
     graph.add_node("mitigation", _wrap(mitigation_node))
@@ -70,7 +73,8 @@ def build_graph():
         },
     )
 
-    graph.add_edge("investigator", "kb_query")
+    graph.add_edge("investigator", "verifier")
+    graph.add_edge("verifier", "kb_query")
     graph.add_edge("kb_query", "analyst")
     graph.add_edge("analyst", "mitigation")
     graph.add_edge("mitigation", "kb_save")

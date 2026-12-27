@@ -45,9 +45,12 @@ def _evidence_section(state: AgentState) -> str:
         sample = "\n".join(e.raw_log for e in state.event.raw_log_entries[:3])
         return f"**Raw Log Sample (first 3 entries):**\n{sample or 'No raw logs available'}"
     lines = "\n".join(f"{e.line_no}: {e.raw}" for e in inv.evidence[:10])
+    check = state.verification_result
+    verification = f"{check.status} ({check.reason})" if check else "not verified"
     return (
         f"**Investigator Findings:**\n"
         f"- Verdict: {inv.verdict} ({inv.attack_type}), outcome: {inv.outcome}\n"
+        f"- Verification: {verification}\n"
         f"- Summary: {inv.summary}\n\n"
         f"**Evidence (log lines):**\n{lines}"
     )

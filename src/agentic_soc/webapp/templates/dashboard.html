@@ -419,6 +419,14 @@ function renderResults(events) {
         <p class="mono">${inv.steps.map(esc).join(' → ')}</p>
       </div>`;
     }
+    let verification = '';
+    if (ev.verification) {
+      const ok = ev.verification.status === 'confirmed';
+      verification = `<div class="mitre-box" style="background:var(${ok ? '--critical-soft' : '--warning-soft'});">
+        <div class="mitre-id">${ok ? 'Doğrulandı' : '⚠ İnsan incelemesi gerekli'}</div>
+        <p>${esc(ev.verification.reason)}</p>
+      </div>`;
+    }
     let mitre = '';
     if (ev.mitre_technique_id) {
       mitre = `<div class="mitre-box">
@@ -456,6 +464,7 @@ function renderResults(events) {
       </div>
       <p class="reason">${esc(ev.triage_reason)}</p>
       ${investigation}
+      ${verification}
       ${mitre}
       ${mitigation}
     </div>`;

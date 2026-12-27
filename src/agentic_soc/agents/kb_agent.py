@@ -68,6 +68,14 @@ def _infer_attack_type(analysis: AnalysisResult) -> AttackType:
     return AttackType.UNKNOWN
 
 
+def _attack_type(state: AgentState) -> AttackType:
+    """The type chosen by the Investigator; guessed from the analysis text if it has no KB category."""
+    try:
+        return AttackType(state.investigation_result.attack_type)
+    except ValueError:
+        return _infer_attack_type(state.analysis_result)
+
+
 def kb_query_node(state: AgentState) -> AgentState:
     """
     LangGraph düğümü: KB Sorgu.
@@ -100,7 +108,8 @@ def kb_save_node(state: AgentState) -> AgentState:
 
     Tamamlanmış analizi (triage + analyst + mitigation sonuçları) KB'ye yazar.
     Bu sayede sistem her yeni olaydan öğrenir.
-    Sadece SUSPICIOUS veya MALICIOUS olaylar kaydedilir (benign'i kaydetmiyoruz).
+    Sadece Verifier'ın onayladığı vakalar kaydedilir; aksi halde yanlış bir
+    suçlama sonraki analizlere "geçmiş vaka" olarak kanıt gibi sunulurdu.
     """
     triage = state.triage_result
     analysis = state.analysis_result
@@ -108,7 +117,7 @@ def kb_save_node(state: AgentState) -> AgentState:
     # Kaydetmeye değer mi?
     if triage is None or analysis is None:
         return state
-    if triage.threat_level == ThreatLevel.BENIGN:
+    if state.verification_result is None or state.verification_result.status != "confirmed":
         return state
 
     try:
@@ -138,7 +147,7 @@ def kb_save_node(state: AgentState) -> AgentState:
         new_case = AttackCase(
             id=f"learned-{state.event.event_id[:8]}",
             title=f"{analysis.mitre_technique_name} from {state.event.source_ip or 'unknown'}",
-            attack_type=_infer_attack_type(analysis),
+            attack_type=_attack_type(state),
             mitre_technique_id=analysis.mitre_technique_id,
             mitre_technique_name=analysis.mitre_technique_name,
             severity=severity_map.get(triage.threat_level, Severity.HIGH),
