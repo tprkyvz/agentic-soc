@@ -2,7 +2,7 @@
 engine/graph.py – LangGraph ajan grafı tanımı (KB destekli).
 
 Akış:
-  START → triage → investigator → verifier → kb_query → analyst → mitigation → kb_save → END
+  START → triage → investigator → verifier → kb_query → reporter → kb_save → END
               ↓
     (benign ise discard)
 """
@@ -13,8 +13,7 @@ from .models import AgentState
 from ..agents.triage_agent import triage_node, triage_router
 from ..agents.investigator_agent import investigator_node
 from ..agents.verifier_agent import verifier_node
-from ..agents.analyst_agent import analyst_node
-from ..agents.mitigation_agent import mitigation_node
+from ..agents.reporter_agent import reporter_node
 from ..agents.kb_agent import kb_query_node, kb_save_node
 
 
@@ -42,14 +41,13 @@ def build_graph():
         investigator – LLM searches the log with tools and cites evidence
         verifier   – Confirms the accusation or marks it for human review
         kb_query   – Benzer geçmiş vakaları KB'den çek (RAG)
-        analyst    – LLM ile derin analiz (KB bağlamıyla)
-        mitigation – LLM ile önlem önerileri
+        reporter   – Final report: LLM summary, everything else from code and playbooks
         kb_save    – Doğrulanan vakayı KB'ye kaydet (öğrenme)
         discard    – Benign olaylar için erken çıkış
 
     Akış:
         START → triage → (benign) discard → END
-                       → (suspicious/malicious) investigator → verifier → kb_query → analyst → mitigation → kb_save → END
+                       → (suspicious/malicious) investigator → verifier → kb_query → reporter → kb_save → END
     """
     graph = StateGraph(dict)
 
@@ -57,8 +55,7 @@ def build_graph():
     graph.add_node("investigator", _wrap(investigator_node))
     graph.add_node("verifier", _wrap(verifier_node))
     graph.add_node("kb_query", _wrap(kb_query_node))
-    graph.add_node("analyst", _wrap(analyst_node))
-    graph.add_node("mitigation", _wrap(mitigation_node))
+    graph.add_node("reporter", _wrap(reporter_node))
     graph.add_node("kb_save", _wrap(kb_save_node))
     graph.add_node("discard", _wrap(_discard_node))
 
@@ -75,9 +72,8 @@ def build_graph():
 
     graph.add_edge("investigator", "verifier")
     graph.add_edge("verifier", "kb_query")
-    graph.add_edge("kb_query", "analyst")
-    graph.add_edge("analyst", "mitigation")
-    graph.add_edge("mitigation", "kb_save")
+    graph.add_edge("kb_query", "reporter")
+    graph.add_edge("reporter", "kb_save")
     graph.add_edge("kb_save", END)
     graph.add_edge("discard", END)
 

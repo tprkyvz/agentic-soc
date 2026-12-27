@@ -122,7 +122,7 @@ def test_only_confirmed_cases_are_learned(monkeypatch, status, saved):
         attack_description="", attacker_intent="", potential_impact="",
     )
     if status:
-        state.verification_result = VerificationResult(status=status, reason="")
+        state.verification_result = VerificationResult(status=status, reason="", reason_en="")
     kb_agent.kb_save_node(state)
     assert [case.attack_type.value for case in cases] == ["brute_force"] * saved
 

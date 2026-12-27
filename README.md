@@ -23,10 +23,9 @@ flowchart TD
     T -->|suspicious or malicious| I[Investigator: LLM + tools]
     I <-->|timeline, search| E[(Parsed log)]
     I --> V[Verifier: rules + LLM]
-    V --> A[Analyst: LLM]
-    K[(Knowledge base)] -->|similar cases| A
-    A --> M[Mitigation: LLM]
-    M -->|confirmed case| K
+    V --> R[Reporter: playbooks + LLM]
+    K[(Knowledge base)] -->|similar cases| R
+    R -->|confirmed case| K
 ```
 
 | Stage | Role |
@@ -35,8 +34,7 @@ flowchart TD
 | **Investigator** | Reads the suspect's timeline and searches the log with tools, then submits a report that cites log lines. |
 | **Verifier** | Looks for an innocent explanation, such as a forgotten password. Confirms the attack or marks it for human review. |
 | **Knowledge base** | Retrieves similar past cases from ChromaDB and stores new ones, but only if they were confirmed. |
-| **Analyst** | Maps the findings to MITRE ATT&CK and explains intent and impact. |
-| **Mitigation** | Suggests immediate, short-term and long-term actions. |
+| **Reporter** | Writes the summary. The MITRE ATT&CK technique, timeline, actions and commands come from hand-written playbooks. |
 
 The stages are orchestrated as a [LangGraph](https://github.com/langchain-ai/langgraph)
 state graph.
@@ -49,6 +47,9 @@ Small local models make mistakes, so the system limits what they are trusted wit
   the attack succeeded are computed in code.
 - **No claim without evidence.** A report that cites a line the model was never shown is
   rejected and sent back to it.
+- **The model does not write commands.** Suggested commands come from templates that read
+  logs or add a firewall rule, and only a valid IP address is ever inserted into them. A
+  case that needs human review never comes with a suggestion to block anyone.
 - **Logs are untrusted input.** An attacker controls usernames and URLs, and can hide
   instructions for the model in them. A model verdict never lowers the threat level set by
   the rules, and the Verifier can ask for a human review but never clears a suspect.
@@ -94,7 +95,7 @@ python -m src.agentic_soc.webapp
 Open <http://127.0.0.1:8000> to pick a sample log or paste log lines, and to see each
 investigation with its evidence. The analysis history is kept in memory only.
 
-The interface and console output are in Turkish; the model writes its analysis in English.
+The interface and the recommended actions are in Turkish; the model writes in English.
 
 ### Configuration
 
@@ -126,8 +127,8 @@ python -m pytest
 
 ## Known limitations
 
-- **Review suggested commands before running them.** The model writes them, and some have
-  been harmful.
+- The suggested commands assume a Linux host with systemd, `ufw` and Nginx. Read them
+  before running them.
 - Innocent activity can still be reported as an attack. Typical cases, such as a mistyped
   password or an article about JavaScript, are marked for human review.
 - A slow attacker who tries a single username a few times looks like a forgetful user and
@@ -143,7 +144,7 @@ python -m pytest
 - [x] Knowledge base with retrieval of similar cases
 - [x] Tool-using Investigator with cited evidence
 - [x] Verifier agent that challenges the Investigator's findings
-- [ ] Reporter that selects commands from vetted templates
+- [x] Reporter with commands from vetted templates
 - [ ] `sudo` and firewall logs
 - [ ] Labeled evaluation set, including public data
 - [ ] Attacks that span several log files
@@ -152,7 +153,7 @@ python -m pytest
 
 ```text
 src/agentic_soc/
-  agents/           Triage, Investigator, Verifier, Analyst, Mitigation and knowledge base nodes
+  agents/           Triage, Investigator, Verifier, Reporter and knowledge base nodes
   engine/           Data models, LangGraph graph, pipeline
   knowledge_base/   ChromaDB storage, embeddings, retrieval, seed cases
   utils/            Configuration, Ollama client, log parsers

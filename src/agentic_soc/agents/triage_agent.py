@@ -32,8 +32,8 @@ def _triage_ssh(event: SecurityEvent) -> TriageResult:
         return TriageResult(
             threat_level=ThreatLevel.MALICIOUS,
             reason=(
-                f"Brute-force saldırısı BAŞARILI oldu! "
-                f"{failed} başarısız denemeden sonra {success} başarılı giriş. "
+                f"{failed} başarısız denemeden sonra {success} başarılı giriş: "
+                f"brute-force başarılı olmuş olabilir. "
                 f"Kaynak IP: {event.source_ip}"
             ),
             confidence=0.99,

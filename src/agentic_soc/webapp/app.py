@@ -67,6 +67,8 @@ def _summarize(result: dict) -> dict:
         "attack_description": analysis.attack_description if analysis else None,
         "attacker_intent": analysis.attacker_intent if analysis else None,
         "potential_impact": analysis.potential_impact if analysis else None,
+        "timeline": analysis.timeline if analysis else [],
+        "similar_cases": [case["title"] for case in state.kb_results],
         "immediate_actions": mitigation.immediate_actions if mitigation else [],
         "short_term_actions": mitigation.short_term_actions if mitigation else [],
         "long_term_actions": mitigation.long_term_actions if mitigation else [],

@@ -115,20 +115,22 @@ class InvestigationResult(BaseModel):
 class VerificationResult(BaseModel):
     """Output of the Verifier Agent."""
     status: str = Field(description='"confirmed" | "disputed" (a human should review the case)')
-    reason: str
+    reason: str = Field(description="Shown to the user")
+    reason_en: str = Field(description="For prompts: small models distort the meaning when they translate `reason`")
 
 
 class AnalysisResult(BaseModel):
-    """Analyst Agent'ın çıktısı."""
+    """First half of the Reporter's output: what happened."""
     mitre_technique_id: str = Field(description="MITRE ATT&CK teknik ID'si, örn: T1110.001")
     mitre_technique_name: str = Field(description="Teknik adı")
-    attack_description: str = Field(description="Saldırının LLM tarafından açıklanması")
+    attack_description: str = Field(description="Olayın LLM tarafından yazılan özeti")
     attacker_intent: str = Field(description="Tahmin edilen saldırgan niyeti")
     potential_impact: str = Field(description="Başarılı saldırının potansiyel etkisi")
+    timeline: list[str] = Field(default_factory=list, description="Key moments with their log lines")
 
 
 class MitigationResult(BaseModel):
-    """Mitigation Agent'ın çıktısı."""
+    """Second half of the Reporter's output: what to do. Filled from playbooks, not by the model."""
     immediate_actions: list[str] = Field(description="Acil alınacak önlemler")
     short_term_actions: list[str] = Field(description="Kısa vadeli güvenlik iyileştirmeleri")
     long_term_actions: list[str] = Field(description="Uzun vadeli öneriler")

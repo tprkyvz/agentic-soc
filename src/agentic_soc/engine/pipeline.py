@@ -187,12 +187,16 @@ def _print_report(state_dict: dict) -> None:
     # MALICIOUS/SUSPICIOUS ise detaylar
     if triage.threat_level != ThreatLevel.BENIGN and analysis:
         console.print()
+        moments = "\n".join(f"  • {moment}" for moment in analysis.timeline)
+        similar = "\n".join(f"  • {case['title']}" for case in state.kb_results)
         console.print(Panel(
             f"[bold]{analysis.mitre_technique_id}[/bold] – {analysis.mitre_technique_name}\n\n"
-            f"[italic]{analysis.attack_description}[/italic]\n\n"
+            f"[italic]{escape(analysis.attack_description)}[/italic]\n\n"
             f"🎯 [bold]Niyet:[/bold] {analysis.attacker_intent}\n"
-            f"💥 [bold]Etki:[/bold] {analysis.potential_impact}",
-            title="[bold yellow]🔍 MITRE ATT&CK Analizi[/bold yellow]",
+            f"💥 [bold]Etki:[/bold] {analysis.potential_impact}\n\n"
+            f"🕒 [bold]Zaman çizelgesi:[/bold]\n{moments}"
+            + (f"\n\n📚 [bold]Benzer geçmiş vakalar:[/bold]\n{escape(similar)}" if similar else ""),
+            title="[bold yellow]📄 Olay Raporu[/bold yellow]",
             border_style="yellow",
         ))
 
@@ -205,14 +209,15 @@ def _print_report(state_dict: dict) -> None:
         mit_text.append("\n🔧 KISA VADELİ\n", style="bold yellow")
         for a in mitigation.short_term_actions:
             mit_text.append(f"  • {a}\n")
-        mit_text.append("\n🏗️  UZUN VADELİ\n", style="bold blue")
+        if mitigation.long_term_actions:
+            mit_text.append("\n🏗️  UZUN VADELİ\n", style="bold blue")
         for a in mitigation.long_term_actions:
             mit_text.append(f"  • {a}\n")
         if mitigation.example_commands:
             mit_text.append("\n💻 ÖRNEK KOMUTLAR\n", style="bold green")
             for cmd in mitigation.example_commands:
                 mit_text.append(f"  $ {cmd}\n", style="dim green")
-        console.print(Panel(mit_text, title="[bold green]🛠️  Mitigation Önerileri[/bold green]", border_style="green"))
+        console.print(Panel(mit_text, title="[bold green]🛠️  Önerilen Adımlar[/bold green]", border_style="green"))
 
     if state.errors:
         console.print(f"\n[dim yellow]⚠ Uyarılar: {'; '.join(state.errors)}[/dim yellow]")

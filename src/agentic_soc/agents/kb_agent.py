@@ -2,8 +2,8 @@
 agents/kb_agent.py – Knowledge Base Agent.
 
 İki rolü var:
-  1. kb_query_node  – Analiz öncesi: benzer geçmiş vakaları bul, state'e ekle
-  2. kb_save_node   – Analiz sonrası: tamamlanan vakayı KB'ye kaydet (sistem öğrenir)
+  1. kb_query_node  – Rapor öncesi: benzer geçmiş vakaları bul, state'e ekle
+  2. kb_save_node   – Rapor sonrası: doğrulanan vakayı KB'ye kaydet (sistem öğrenir)
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ def kb_query_node(state: AgentState) -> AgentState:
     LangGraph düğümü: KB Sorgu.
 
     Gelen olaya semantik olarak benzer geçmiş vakaları KB'den çeker
-    ve AgentState'e ekler. Analyst Agent bu bağlamı kullanır.
+    ve AgentState'e ekler. Raporda benzer vakalar olarak gösterilir.
     """
     # KB boşsa atla
     if count_cases() == 0:
@@ -106,7 +106,7 @@ def kb_save_node(state: AgentState) -> AgentState:
     """
     LangGraph düğümü: KB Kaydet.
 
-    Tamamlanmış analizi (triage + analyst + mitigation sonuçları) KB'ye yazar.
+    Tamamlanmış analizi (Reporter'ın çıktısını) KB'ye yazar.
     Bu sayede sistem her yeni olaydan öğrenir.
     Sadece Verifier'ın onayladığı vakalar kaydedilir; aksi halde yanlış bir
     suçlama sonraki analizlere "geçmiş vaka" olarak kanıt gibi sunulurdu.

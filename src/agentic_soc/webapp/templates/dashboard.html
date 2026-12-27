@@ -209,7 +209,7 @@
   <div class="hero">
     <p class="eyebrow">Agentic SOC · Local Dashboard</p>
     <h1>SSH ve web güvenlik olaylarını analiz et, bilgi tabanını izle.</h1>
-    <p>Bir log dosyası seç veya log satırı yapıştır; triage → KB araması → MITRE analizi → mitigation önerisi zincirini canlı çalıştır.</p>
+    <p>Bir log dosyası seç veya log satırı yapıştır; triage → araştırma → doğrulama → rapor zincirini canlı çalıştır.</p>
   </div>
 
   <div class="panel">
@@ -436,6 +436,8 @@ function renderResults(events) {
           <div><b>Niyet:</b> ${esc(ev.attacker_intent)}</div>
           <div><b>Etki:</b> ${esc(ev.potential_impact)}</div>
         </div>
+        ${ev.timeline.length ? `<p><b>Zaman çizelgesi:</b><br>${ev.timeline.map(esc).join('<br>')}</p>` : ''}
+        ${ev.similar_cases.length ? `<p><b>Benzer geçmiş vakalar:</b><br>${ev.similar_cases.map(esc).join('<br>')}</p>` : ''}
       </div>`;
     }
     let mitigation = '';
@@ -444,7 +446,7 @@ function renderResults(events) {
       mitigation = `<div class="mitigation-cols">
         ${col('Acil', 'immediate', ev.immediate_actions)}
         ${col('Kısa Vadeli', 'short', ev.short_term_actions)}
-        ${col('Uzun Vadeli', 'long', ev.long_term_actions)}
+        ${ev.long_term_actions.length ? col('Uzun Vadeli', 'long', ev.long_term_actions) : ''}
       </div>`;
       if (ev.example_commands && ev.example_commands.length) {
         mitigation += `<div class="commands mono">${ev.example_commands.map(c => `<div>$ ${esc(c)}</div>`).join('')}</div>`;

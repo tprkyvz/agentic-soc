@@ -57,7 +57,8 @@ class TextReview(BaseModel):
     is_code: bool
 
 
-def _ssh_innocent_explanation(events: list[Event]) -> str | None:
+def _ssh_innocent_explanation(events: list[Event]) -> tuple[str, str] | None:
+    """Turkish and English wording of the innocent explanation, or None."""
     failed = [e for e in events if e.action == "failed_password"]
     accepted = {e.username for e in events if e.action == "accepted"}
     failures = Counter(e.username for e in failed)
@@ -73,7 +74,8 @@ def _ssh_innocent_explanation(events: list[Event]) -> str | None:
     ):
         return (
             f"Kullanıcı başına en fazla {max(failures.values(), default=0)} hatalı deneme var ve hız insan hızında; "
-            "şifresini unutan veya yanlış yazan bir kullanıcı olabilir."
+            "parolasını unutan veya yanlış yazan bir kullanıcı olabilir.",
+            "The few failures and the slow pace fit a person who forgot or mistyped a password.",
         )
     if (
         len(failures) == 1
@@ -85,7 +87,9 @@ def _ssh_innocent_explanation(events: list[Event]) -> str | None:
     ):
         return (
             f"Tek kullanıcı adı, düzenli olarak {typical:.0f} saniyede bir deneniyor; "
-            "eski şifreyle çalışan bir servis veya zamanlanmış görev olabilir."
+            "parolası güncellenmemiş bir servis veya zamanlanmış görev olabilir.",
+            f"One username is retried every {typical:.0f} seconds, which fits a service or scheduled job "
+            "that still uses an old password.",
         )
     return None
 
@@ -93,10 +97,11 @@ def _ssh_innocent_explanation(events: list[Event]) -> str | None:
 def _verify_ssh(events: list[Event]) -> VerificationResult:
     doubt = _ssh_innocent_explanation(events)
     if doubt:
-        return VerificationResult(status="disputed", reason=doubt)
+        return VerificationResult(status="disputed", reason=doubt[0], reason_en=doubt[1])
     return VerificationResult(
         status="confirmed",
         reason="Denenen kullanıcı adları, deneme sayısı veya hız bir kullanıcı hatasıyla açıklanamaz.",
+        reason_en="The usernames, the number of attempts or their speed cannot be explained by a user's mistake.",
     )
 
 
@@ -117,6 +122,7 @@ def _verify_web(events: list[Event]) -> VerificationResult:
         return VerificationResult(
             status="confirmed",
             reason=f"{len(signatures)} farklı saldırı imzası eşleşti; bu bir rastlantı olamaz.",
+            reason_en=f"{len(signatures)} different attack signatures matched, too many for a coincidence.",
         )
 
     texts = dict.fromkeys(text[:200] for e in flagged for text in _matching_texts(e.details["path"]))
@@ -127,6 +133,7 @@ def _verify_web(events: list[Event]) -> VerificationResult:
     return VerificationResult(
         status="confirmed" if review.is_code else "disputed",
         reason=review.explanation,
+        reason_en=review.explanation,
     )
 
 
@@ -135,6 +142,7 @@ def verify(state: AgentState) -> VerificationResult:
         return VerificationResult(
             status="disputed",
             reason="Kural motoru bu IP'yi işaretledi, ancak Investigator saldırı olmadığını düşünüyor.",
+            reason_en="The rules flagged this address, but the investigator does not consider it an attack.",
         )
     own = [e for e in state.log_events if e.source_ip == state.event.source_ip]
     return _verify_web(own) if state.event.target_service == "web" else _verify_ssh(own)
