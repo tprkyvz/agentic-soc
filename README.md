@@ -1,154 +1,160 @@
-# Agentic SOC – Multi-Agent LLM-Driven Security Operations Center
+# Agentic SOC
 
-> Agentic SOC: a multi-agent system that sends complex logs to an LLM and answers:
-> *Is this an attack? Which vulnerability does it target? How can I mitigate it?*
+A multi-agent system that investigates security logs with a **local LLM**. Give it a
+log file and it answers:
 
-A working prototype is implemented end-to-end for two scenarios — **SSH
-brute-force** and **web SQL injection / XSS**:
-log ingestion (file or live Docker stream) → rule-based triage → LLM
-investigation with log search tools and cited evidence → KB similarity lookup
-(RAG) → LLM-based MITRE ATT&CK analysis → LLM-based mitigation advice →
-learning the new case back into the knowledge base. See
-[Running the Project](#running-the-project) below.
+- Is this an attack, who is behind it, and did it succeed?
+- Which MITRE ATT&CK technique does it match?
+- **Which log lines prove it?**
+- What should be done about it?
 
-### High-Level Goals
+Everything runs on your own machine through [Ollama](https://ollama.com), so logs never
+leave it. The default model fits on a laptop GPU with 4 GB of VRAM.
 
-- Build a **multi-agent** system (Triage Agent, Analyst Agent, Knowledge-Base Agent, etc.).
-- Ingest and normalize **heterogeneous security logs** (web server, system, IDS, application).
-- Use LLMs plus a **knowledge base of past attacks** to:
-  - Decide whether an event is likely an attack.
-  - Map it to **attack techniques / vulnerabilities**.
-  - Suggest **mitigation / containment** steps.
-- Provide a **reproducible lab** where you can generate attacks, collect logs, and evaluate the system.
+> **Status:** working prototype for SSH and web access logs, under active development.
 
----
+## How it works
 
-## Project Structure Overview
-
-```text
-agentic-soc/
-  .gitignore
-  README.md
-  requirements.txt
-
-  src/agentic_soc/      # Main application code (installable package)
-    agents/            # Triage / Investigator / Analyst / Mitigation / KB agent nodes
-    engine/            # Pydantic models, LangGraph graph, pipeline, CLI entry (main.py)
-    knowledge_base/     # RAG: ChromaDB storage, embeddings, retriever, seeder
-    utils/             # Config, Ollama LLM client, log parsers
-    webapp/            # FastAPI local dashboard (run + inspect the KB in a browser)
-
-  lab/                  # Experimental lab (attack generation)
-    victims/           # Vulnerable services / apps in Docker (ssh-bruteforce, web-sqli-xss)
-    logs/              # Sample / recorded logs for experiments (ssh_bruteforce, web_sqli_xss)
-
-  data/                 # Generated at runtime: ChromaDB vector store (gitignored)
-
-  notebooks/            # Jupyter experiments and quick prototypes
-
-  research/             # Papers, notes, and literature review
-
-  docs/                 # Documentation and thesis materials
-    reports/           # Monthly progress reports
-    architecture/      # Architecture diagrams and design documents
+```mermaid
+flowchart LR
+    L[Log file] --> P[Parsers]
+    P --> T{Triage<br/>rules}
+    T -->|benign| D[Discard]
+    T -->|suspicious or<br/>malicious| I[Investigator<br/>LLM + tools]
+    I <-->|timeline, search| E[(Parsed log)]
+    I --> Q[Similar cases<br/>RAG]
+    Q --> A[Analyst<br/>LLM]
+    A --> M[Mitigation<br/>LLM]
+    M --> S[Save case]
+    S -.-> K[(Knowledge base)]
+    K -.-> Q
 ```
 
-Each major directory also has its own `README` to explain its role in the project.
+| Stage | Role |
+|---|---|
+| **Triage** | Groups events by source IP and applies thresholds. No LLM call. |
+| **Investigator** | Reads the suspect's timeline and searches the log with tools, then submits a report that cites log lines. |
+| **Knowledge base** | Retrieves similar past cases from ChromaDB and stores the new one. |
+| **Analyst** | Maps the findings to MITRE ATT&CK and explains intent and impact. |
+| **Mitigation** | Suggests immediate, short-term and long-term actions. |
 
----
+The stages are orchestrated as a [LangGraph](https://github.com/langchain-ai/langgraph)
+state graph.
 
-## Running the Project
+### Design principles
 
-Prerequisites:
+Small local models make mistakes, so the system limits what they are trusted with:
 
-- Python 3.10+, `pip install -r requirements.txt`
-- [Ollama](https://ollama.com) running locally with `granite4.1:3b` and `nomic-embed-text` pulled
-  (`ollama pull granite4.1:3b && ollama pull nomic-embed-text`)
-- Docker, only if you want to run the live lab scenario
-- Copy `.env.example` to `.env` and adjust if needed
+- **Code counts, the model interprets.** The suspect IP, the number of attempts and whether
+  the attack succeeded are computed in code.
+- **No claim without evidence.** A report that cites a line the model was never shown is
+  rejected and sent back to it.
+- **Logs are untrusted input.** An attacker controls usernames and URLs, and can hide
+  instructions for the model in them. A model verdict never lowers the threat level set by
+  the rules.
 
-Seed the knowledge base once (loads a handful of MITRE-mapped attack cases,
-SSH and web):
+## Supported logs
+
+| Type | Format | Detects |
+|---|---|---|
+| `ssh` | OpenSSH `auth.log` | Brute force, logins that follow failed attempts |
+| `web` | Nginx/Apache combined access log | SQL injection, cross-site scripting (XSS) |
+
+## Getting started
+
+You need Python 3.10+, [uv](https://docs.astral.sh/uv/) and Ollama.
 
 ```bash
-python -m src.agentic_soc.main --seed
+git clone https://github.com/tprkyvz/agentic-soc.git
+cd agentic-soc
+
+uv venv --python 3.12
+source .venv/bin/activate        # fish: source .venv/bin/activate.fish
+uv pip install -r requirements.txt
+
+ollama pull granite4.1:3b        # chat model
+ollama pull nomic-embed-text     # embeddings
+
+python -m src.agentic_soc.main --seed    # load the initial knowledge base, once
 ```
 
-Analyze a static log file (works without Docker, uses the bundled sample).
-`--log-type` selects the scenario (`ssh` is the default):
+Analyze one of the sample logs, or pass your own file:
 
 ```bash
-python -m src.agentic_soc.main --source file --log-file lab/logs/ssh_bruteforce/sample_auth.log
-python -m src.agentic_soc.main --source file --log-type web --log-file lab/logs/web_sqli_xss/sample_access.log
+python -m src.agentic_soc.main --log-type ssh --log-file lab/logs/ssh_bruteforce/sample_auth.log
+python -m src.agentic_soc.main --log-type web --log-file lab/logs/web_sqli_xss/sample_access.log
 ```
 
-Analyze a live attack against a lab victim container — SSH brute-force:
-
-```bash
-docker compose -f lab/victims/ssh-bruteforce/docker-compose.yml up -d
-python -m src.agentic_soc.main --source docker   # in one terminal
-bash lab/victims/ssh-bruteforce/attack.sh          # in another terminal
-```
-
-...or web SQLi/XSS (a plain Nginx server — the point is realistic attack-log
-patterns, not a real exploitable backend):
-
-```bash
-docker compose -f lab/victims/web-sqli-xss/docker-compose.yml up -d
-python -m src.agentic_soc.main --source docker --log-type web   # in one terminal
-bash lab/victims/web-sqli-xss/attack.sh                            # in another terminal
-```
-
-Run the tests (no Ollama or Docker needed):
-
-```bash
-pip install -r requirements-dev.txt
-python -m pytest
-```
-
-### Local Dashboard
-
-A FastAPI dashboard runs the same pipeline from a browser instead of the CLI —
-pick a sample log or paste raw log lines, run the analysis, and inspect the
-knowledge base's cases and stats. Analysis history is kept in memory only
-(cleared on restart).
+### Dashboard
 
 ```bash
 python -m src.agentic_soc.webapp
 ```
 
-Then open <http://127.0.0.1:8000>.
+Open <http://127.0.0.1:8000> to pick a sample log or paste log lines, and to see each
+investigation with its evidence. The analysis history is kept in memory only.
 
----
+The interface and console output are in Turkish; the model writes its analysis in English.
 
-## Long-Term Milestones (Very High Level)
+### Configuration
 
-- **Milestone 1 – Concept & Research** ✅
-  - Clarify requirements: threat model, log sources, target users.
-  - Select LLM provider(s) and vector DB technology (Ollama local models + ChromaDB).
-  - Study SOC workflows and attack categorizations (e.g., MITRE ATT&CK).
+Copy `.env.example` to `.env` to change the model, the context size or the triage
+thresholds. `--model NAME` overrides the model for a single run.
 
-- **Milestone 2 – Lab & Data** ✅ (SSH + web scenarios)
-  - Two lab victims (`lab/victims/ssh-bruteforce`, `lab/victims/web-sqli-xss`),
-    each with a docker-compose service, an `attack.sh`, and a sample log.
-  - Log formats and normalization for both in `src/agentic_soc/utils/parsers.py`
-    (`parse_ssh_line`, `parse_web_line`).
-  - Still open: IDS/application log sources beyond SSH and web.
+## Sample data and lab
 
-- **Milestone 3 – Core Engine & Single-Agent Prototype** ✅
-  - Log ingestion pipeline in `src/agentic_soc/engine/pipeline.py` (file + live Docker modes).
-  - LLM-based analyst agent that explains/classifies events.
+The logs in `lab/logs/` are **synthetic**: small files written for this project to
+reproduce specific attack patterns. They are not taken from real systems.
 
-- **Milestone 4 – Multi-Agent Architecture** ✅
-  - Roles split into Triage (rule-based) / Investigator (tool-using) / Analyst / Mitigation / Knowledge-Base agents.
-  - Orchestrated as a LangGraph state graph in `src/agentic_soc/engine/graph.py`.
+`lab/victims/` contains Docker targets and attack scripts that generate live traffic, for
+use on your own machine only:
 
-- **Milestone 5 – Knowledge Base & RAG** ✅
-  - `knowledge_base/` seeded with MITRE-mapped attack cases, embedded via `nomic-embed-text`.
-  - Analyst agent retrieval-augmented with similar past cases; new cases are learned back (`kb_save_node`).
+```bash
+docker compose -f lab/victims/web-sqli-xss/docker-compose.yml up -d
+python -m src.agentic_soc.main --source docker --log-type web    # terminal 1
+bash lab/victims/web-sqli-xss/attack.sh                          # terminal 2
+```
 
-- **Milestone 6 – Evaluation & Thesis** ⬜ (not started)
-  - Design quantitative and qualitative evaluation scenarios.
-  - Document findings in `docs/reports` and `docs/architecture`.
+## Tests
 
-This file should remain a **living document** that you refine as the project evolves.
+The tests need neither Ollama nor Docker.
+
+```bash
+uv pip install -r requirements-dev.txt
+python -m pytest
+```
+
+## Known limitations
+
+- **Review suggested commands before running them.** The model writes them, and some have
+  been harmful.
+- Innocent activity can be reported as an attack, for example a user who mistypes a
+  password several times and then logs in.
+- Accuracy has only been checked on a few small synthetic logs, not on real-world data.
+- Double-encoded payloads and payloads in request bodies are not detected.
+- The live SSH scenario (`lab/victims/ssh-bruteforce`) needs work: its script does not send
+  passwords, so it is not expected to trigger an alert. Use file mode for SSH.
+
+## Roadmap
+
+- [x] Rule-based triage, MITRE ATT&CK analysis and mitigation advice
+- [x] Knowledge base with retrieval of similar cases
+- [x] Tool-using Investigator with cited evidence
+- [ ] Verifier agent that challenges the Investigator's findings
+- [ ] Reporter that selects commands from vetted templates
+- [ ] `sudo` and firewall logs
+- [ ] Labeled evaluation set, including public data
+- [ ] Attacks that span several log files
+
+## Project layout
+
+```text
+src/agentic_soc/
+  agents/           Triage, Investigator, Analyst, Mitigation and knowledge base nodes
+  engine/           Data models, LangGraph graph, pipeline
+  knowledge_base/   ChromaDB storage, embeddings, retrieval, seed cases
+  utils/            Configuration, Ollama client, log parsers
+  webapp/           FastAPI dashboard
+lab/                Sample logs, Docker targets and attack scripts
+tests/              Test suite
+```

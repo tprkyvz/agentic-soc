@@ -37,3 +37,7 @@ venv/
 data/
 models/
 checkpoints/
+
+# Local AI assistant instructions
+CLAUDE.md
+.claude/
