@@ -12,7 +12,10 @@ from src.agentic_soc.evaluation import Label, Result
 LABELS = json.loads(evaluation._LABELS.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", LABELS)
+SUSPECT_LOGS = [name for name, log in LABELS.items() if "suspects" in log]
+
+
+@pytest.mark.parametrize("name", SUSPECT_LOGS)
 def test_labels_match_the_log(name):
     log = LABELS[name]
     parse_lines, _ = _scenario(log["type"])
@@ -68,5 +71,5 @@ def test_evaluate_covers_every_labeled_address(monkeypatch):
     monkeypatch.setattr(evaluation, "investigator_node", investigate)
     monkeypatch.setattr(evaluation, "verifier_node", confirm)
     results = evaluation.evaluate("dev")
-    assert len(results) == sum(len(log["suspects"]) for log in LABELS.values() if log["split"] == "dev")
+    assert len(results) == sum(len(LABELS[n]["suspects"]) for n in SUSPECT_LOGS if LABELS[n]["split"] == "dev")
     assert all((r.decision == "attack") == r.flagged for r in results)

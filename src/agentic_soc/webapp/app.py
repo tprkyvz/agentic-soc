@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from ..agents.correlator_agent import find_incidents
 from ..engine.models import AgentState
 from ..engine.pipeline import LOG_TYPES, analyze_log_text
 from ..knowledge_base.storage import count_cases, list_cases
@@ -124,7 +125,7 @@ def api_recent_events() -> list[dict]:
 
 
 @app.post("/api/analyze")
-def api_analyze(req: AnalyzeRequest) -> list[dict]:
+def api_analyze(req: AnalyzeRequest) -> dict:
     if req.log_type not in LOG_TYPES:
         raise HTTPException(status_code=400, detail=f"Bilinmeyen log türü: {req.log_type}")
     if req.log_file:
@@ -151,4 +152,4 @@ def api_analyze(req: AnalyzeRequest) -> list[dict]:
     summaries = [_summarize(r) for r in raw_results]
     _recent_events[:0] = summaries
     del _recent_events[_MAX_RECENT:]
-    return summaries
+    return {"incidents": [incident.model_dump() for incident in find_incidents(raw_results)], "events": summaries}

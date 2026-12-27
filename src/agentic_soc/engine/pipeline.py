@@ -19,8 +19,9 @@ from rich.table import Table
 from rich import box
 from rich.text import Text
 
-from .models import AgentState, Event, LogEntry, LogSource, SecurityEvent, ThreatLevel
+from .models import AgentState, Event, Incident, LogEntry, LogSource, SecurityEvent, ThreatLevel
 from .graph import soc_graph
+from ..agents.correlator_agent import find_incidents
 from ..utils.config import settings
 from ..utils.parsers import (
     parse_any_line, parse_firewall_line, parse_lines, parse_ssh_line, parse_sudo_line, parse_web_line,
@@ -333,6 +334,26 @@ def _print_report(state_dict: dict) -> None:
     console.rule()
 
 
+def _print_incident(incident: Incident) -> None:
+    text = Text()
+    text.append(f"{incident.summary}\n\n", style="italic")
+    for step in incident.steps:
+        clock = f"{step.timestamp:%d.%m %H:%M:%S}  " if step.timestamp else ""
+        text.append(f"  {clock}", style="dim")
+        text.append(f"{step.phase}: ", style="bold")
+        text.append(f"{step.text}  ")
+        text.append(f"[{step.technique}, satır {step.line_no}]\n", style="dim")
+    if incident.unclear_alone:
+        text.append(f"\nTek başına kesin olmayan, zincirle anlam kazanan: {', '.join(incident.unclear_alone)}\n")
+    text.append("\nÖnce yapılacaklar:\n", style="bold red")
+    for n, action in enumerate(incident.actions, 1):
+        text.append(f"  {n}. {action}\n")
+    if incident.errors:
+        text.append(f"\n⚠ {'; '.join(incident.errors)}", style="dim yellow")
+    console.print()
+    console.print(Panel(text, title=f"[bold red]🔗 Birleşik Saldırı – {incident.source_ip}[/bold red]", border_style="red"))
+
+
 # ---------------------------------------------------------------------------
 # Log kaynakları
 # ---------------------------------------------------------------------------
@@ -358,11 +379,15 @@ def analyze_log_text(text: str, source: str = "upload", log_type: str = "auto") 
 
 def _run_on_events(security_events: list[SecurityEvent], parsed: list[Event]) -> None:
     """SecurityEvent listesini graph'tan geçir ve raporları bas."""
+    results = []
     for event in security_events:
         console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | Şüpheli: {event.suspect} | Başarısız: {event.failed_attempts}[/dim]")
         initial_state = AgentState(event=event, log_events=parsed).model_dump()
         result = soc_graph.invoke(initial_state)
         _print_report(result)
+        results.append(result)
+    for incident in find_incidents(results):
+        _print_incident(incident)
 
 
 def run_file_mode(log_file: str, log_type: str = "auto") -> None:

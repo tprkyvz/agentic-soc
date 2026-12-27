@@ -131,6 +131,42 @@ _CHECKS = {
 }
 
 
+# sudo signature -> (phase of the attack, Turkish and English text, MITRE technique)
+SUDO_STEPS = {
+    "reverse_shell": ("Uzaktan kontrol", "dışarıya kabuk bağlantısı açtı", "opened a reverse shell", "T1059.004"),
+    "shell_escape": ("Yetki yükseltme", "sudo ile root kabuğu açtı", "opened a root shell through sudo", "T1548.003"),
+    "setuid_bit": ("Yetki yükseltme", "dosyaya setuid izni verdi", "made a file setuid", "T1548.001"),
+    "log_tampering": ("İz silme", "güvenlik loglarını sildi", "deleted security logs", "T1685.006"),
+    "shadow_access": ("Kimlik bilgisi çalma", "parola özetlerine erişti", "accessed the password hashes", "T1003.008"),
+    "sudoers_change": ("Kalıcılık", "sudo yetkilerine erişti", "accessed the sudo rules", "T1548.003"),
+    "account_change": ("Kalıcılık", "hesap ekledi veya yetkilendirdi", "added or promoted an account", "T1136.001"),
+    "ssh_key_change": ("Kalıcılık", "SSH anahtar dosyasına erişti", "accessed the authorized SSH keys", "T1098.004"),
+    "security_service_off": ("İz silme", "güvenlik servisini durdurdu", "stopped a security service", "T1685"),
+    "remote_script": ("Araç indirme", "internetten betik indirip çalıştırdı", "downloaded and ran a script", "T1105"),
+}
+
+
+def incident_actions(source_ip: str, accounts: list[str], got_in: bool) -> list[str]:
+    """Order matters: contain first, then find out how far the attacker got."""
+    ip = parse_ip(source_ip)
+    actions = [f"{ip or 'Kaynak'} adresini engelle"]
+    if accounts:
+        actions += [
+            f"Şu hesapları kilitle ve oturumlarını kapat: {', '.join(accounts)}",
+            "Sunucuyu ağdan ayır; kanıtları korumak için kapatma veya yeniden kurma",
+            "Kalıcılık izi ara: yeni hesaplar, SSH anahtarları, cron, setuid dosyalar",
+            "Sunucudaki tüm parola ve anahtarları değiştir; başka yerde kullanılanları da",
+        ]
+    elif got_in:
+        actions += [
+            "Giriş yapılan hesabı kilitle ve oturumlarını kapat",
+            "Girişten sonra yapılan işlemleri incele",
+        ]
+    else:
+        actions.append("Aynı adresin denediği diğer servisleri kontrol et")
+    return actions
+
+
 def mitre(attack_type: str, service: str) -> tuple[str, str]:
     return MITRE.get(attack_type, _DEFAULT_MITRE[service])
 

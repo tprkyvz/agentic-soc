@@ -39,3 +39,15 @@ Dec 11 08:20:19 srv1 sudo:   intern : TTY=pts/2 ; PWD=/home/intern ; USER=root ;
 Dec 11 08:20:19 srv1 sudo[5055]: pam_unix(sudo:session): session opened for user root(uid=0) by intern(uid=1000)
 Dec 11 08:21:37 srv1 sudo:   guest1 : user NOT in sudoers ; TTY=pts/3 ; PWD=/home/guest1 ; USER=root ; COMMAND=/bin/cat /etc/shadow
 Dec 11 08:22:50 srv1 sudo:   guest1 : user NOT in sudoers ; TTY=pts/2 ; PWD=/home/guest1 ; USER=root ; COMMAND=/bin/chmod u+s /bin/bash
+Dec 18 08:18:03 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:06 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:09 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:12 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:15 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:18 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:21 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:24 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:27 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:30 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:33 srv9 su: FAILED SU (to root) webuser on pts/2
+Dec 18 08:18:36 srv9 su: FAILED SU (to root) webuser on pts/2

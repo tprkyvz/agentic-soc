@@ -404,13 +404,33 @@ async function loadRecent() {
   } catch (e) { /* sessizce geç */ }
 }
 
-function renderResults(events) {
+function renderIncident(inc) {
+  const steps = inc.steps.map(s => `<tr>
+    <td class="mono">${esc(s.timestamp ? s.timestamp.replace('T', ' ') : '—')}</td>
+    <td><b>${esc(s.phase)}</b></td><td>${esc(s.text)}</td>
+    <td class="mono">${esc(s.technique)}</td><td class="mono">${esc(s.line_no)}</td></tr>`).join('');
+  return `<div class="result-card" style="border-color:var(--critical);">
+    <div class="result-head">
+      <span class="result-ip mono">🔗 Birleşik saldırı: ${esc(inc.source_ip)}${inc.accounts.length ? ' → ' + esc(inc.accounts.join(', ')) : ''}</span>
+      <span class="verdict malicious">${inc.steps.length} adım</span>
+    </div>
+    <p class="reason">${esc(inc.summary)}</p>
+    <div class="table-scroll" style="margin-top:12px;"><table>
+      <thead><tr><th>Zaman</th><th>Aşama</th><th>Ne oldu</th><th>MITRE</th><th>Satır</th></tr></thead>
+      <tbody>${steps}</tbody></table></div>
+    ${inc.unclear_alone.length ? `<p class="reason">Tek başına kesin olmayan, zincirle anlam kazanan: ${esc(inc.unclear_alone.join(', '))}</p>` : ''}
+    <div class="mit-col immediate" style="margin-top:12px;"><div class="mit-col-title">Önce yapılacaklar</div>
+      <ul>${inc.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>
+  </div>`;
+}
+
+function renderResults({ incidents, events }) {
   const box = document.getElementById('results');
   if (!events.length) {
     box.innerHTML = '<div class="empty-state">Bu log için ilgili bir olay bulunamadı.</div>';
     return;
   }
-  box.innerHTML = events.map(ev => {
+  box.innerHTML = incidents.map(renderIncident).join('') + events.map(ev => {
     const verdict = ev.threat_level || 'benign';
     let investigation = '';
     if (ev.investigation) {

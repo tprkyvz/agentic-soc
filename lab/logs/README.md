@@ -6,7 +6,7 @@ reserved for documentation (such as `192.0.2.0/24` and `2001:db8::/32`).
 
 | Path | Purpose |
 |---|---|
-| `ssh_bruteforce/`, `web_sqli_xss/`, `sudo_privesc/`, `firewall_portscan/` | Small samples for trying out the system |
+| `ssh_bruteforce/`, `web_sqli_xss/`, `sudo_privesc/`, `firewall_portscan/`, `attack_chain/` | Small samples for trying out the system |
 | `eval/` | Labeled logs for measuring it |
 
 ## Evaluation set
@@ -18,6 +18,9 @@ innocent. Attackers also have the accepted attack types and the expected outcome
 - `failed`: every attempt was rejected
 - `unproven`: something was not blocked, such as a request answered with HTTP 200, but that
   does not prove that it worked
+
+Logs of whole attacks (`*_chain.log`) list the expected incidents instead: the address of
+the attacker and the accounts it used after logging in.
 
 The logs are divided into two splits:
 

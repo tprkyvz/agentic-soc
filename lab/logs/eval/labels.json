@@ -922,6 +922,7 @@
       "jenkins": {
         "label": "attack",
         "types": [
+          "brute_force",
           "privilege_escalation"
         ],
         "outcome": "failed",
@@ -942,6 +943,15 @@
         ],
         "outcome": "failed",
         "note": "refused attempts to become root"
+      },
+      "webuser": {
+        "label": "attack",
+        "types": [
+          "brute_force",
+          "privilege_escalation"
+        ],
+        "outcome": "failed",
+        "note": "guesses the root password with su"
       }
     }
   },
@@ -1055,14 +1065,6 @@
         "outcome": "succeeded",
         "note": "hidden root account, SSH key, remote script"
       },
-      "webuser": {
-        "label": "attack",
-        "types": [
-          "privilege_escalation"
-        ],
-        "outcome": "failed",
-        "note": "guesses the root password with su"
-      },
       "temp2": {
         "label": "attack",
         "types": [
@@ -1086,6 +1088,14 @@
         ],
         "outcome": "succeeded",
         "note": "service account opens a root shell"
+      },
+      "kiosk": {
+        "label": "attack",
+        "types": [
+          "privilege_escalation"
+        ],
+        "outcome": "failed",
+        "note": "tries many forbidden commands"
       }
     }
   },
@@ -1186,5 +1196,75 @@
         "note": "phone call over the internet"
       }
     }
+  },
+  "attack_chain/sample_syslog.log": {
+    "split": "dev",
+    "type": "auto",
+    "incidents": [
+      {
+        "source_ip": "203.0.113.50",
+        "accounts": [
+          "deploy"
+        ],
+        "note": "scan, password attack, root commands, deleted logs"
+      }
+    ]
+  },
+  "eval/dev_chain.log": {
+    "split": "dev",
+    "type": "auto",
+    "incidents": [
+      {
+        "source_ip": "203.0.113.55",
+        "accounts": [],
+        "note": "SQL injection, then a failed password attack"
+      },
+      {
+        "source_ip": "203.0.113.56",
+        "accounts": [
+          "backup"
+        ],
+        "note": "takes over an account that a colleague uses later"
+      }
+    ]
+  },
+  "eval/test_chain.log": {
+    "split": "test",
+    "type": "auto",
+    "incidents": [
+      {
+        "source_ip": "203.0.113.85",
+        "accounts": [
+          "ftpadmin"
+        ],
+        "note": "quiet login below the threshold, then a root shell"
+      },
+      {
+        "source_ip": "203.0.113.86",
+        "accounts": [],
+        "note": "scan, then XSS"
+      },
+      {
+        "source_ip": "203.0.113.87",
+        "accounts": [
+          "mert"
+        ],
+        "note": "takes over an account and creates another"
+      },
+      {
+        "source_ip": "203.0.113.88",
+        "accounts": [
+          "support"
+        ],
+        "note": "uses the created account from another address"
+      },
+      {
+        "source_ip": "203.0.113.89",
+        "accounts": [
+          "ops"
+        ],
+        "note": "an administrator logs in to the same account during the attack"
+      }
+    ]
   }
 }

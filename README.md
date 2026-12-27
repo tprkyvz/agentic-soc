@@ -7,6 +7,8 @@ log file and it answers:
 - Which MITRE ATT&CK technique does it match?
 - **Which log lines prove it?**
 - What should be done about it?
+- **Do several events belong to one attack?** For example a port scan, a break-in and the
+  root shell that followed.
 
 Everything runs on your own machine through [Ollama](https://ollama.com), so logs never
 leave it. The default model fits on a laptop GPU with 4 GB of VRAM.
@@ -27,6 +29,8 @@ flowchart TD
     V --> R[Reporter: playbooks + LLM]
     K[(Knowledge base)] -->|similar cases| R
     R -->|confirmed case| K
+    R --> C[Correlator: rules + LLM]
+    C --> S[Incident: scan, login, root, deleted logs]
 ```
 
 | Stage | Role |
@@ -36,8 +40,9 @@ flowchart TD
 | **Verifier** | Looks for an innocent explanation, such as a forgotten password. Confirms the attack or marks it for human review. |
 | **Knowledge base** | Retrieves similar past cases from ChromaDB and stores new ones, but only if they were confirmed. |
 | **Reporter** | Writes the summary. The MITRE ATT&CK technique, timeline, actions and commands come from hand-written playbooks. |
+| **Correlator** | Runs once all cases are finished. Joins the cases of one attacker into a timeline, by source IP and by the account that was used after a login. |
 
-The stages are orchestrated as a [LangGraph](https://github.com/langchain-ai/langgraph)
+The stages of a case are orchestrated as a [LangGraph](https://github.com/langchain-ai/langgraph)
 state graph.
 
 ### Design principles
@@ -88,7 +93,7 @@ Analyze one of the sample logs, or pass your own file:
 
 ```bash
 python -m src.agentic_soc.main --log-file lab/logs/ssh_bruteforce/sample_auth.log
-python -m src.agentic_soc.main --log-file lab/logs/sudo_privesc/sample_auth.log
+python -m src.agentic_soc.main --log-file lab/logs/attack_chain/sample_syslog.log
 ```
 
 ### Dashboard
@@ -129,7 +134,7 @@ select board". Results on the held-out split with `granite4.1:3b`, December 2026
 
 | 92 suspects | Confirmed as attack | Human review | Not flagged |
 |---|---:|---:|---:|
-| 51 attackers | **32** | 6 | 13 |
+| 51 attackers | **33** | 5 | 13 |
 | 41 innocent | **1** | 27 | 13 |
 
 - The rules alone would accuse 28 of the 41 innocent suspects. The agents accuse one, and
@@ -138,6 +143,8 @@ select board". Results on the held-out split with `granite4.1:3b`, December 2026
 - The 13 missed attackers were missed by the rules, before any agent saw them. Nine belong to
   distributed attacks: a botnet that rotates usernames, and a port scan spread over several
   addresses. The others are uncommon SQL injections and ways to open a root shell.
+- Four of five attacks that span several log types are joined correctly. In the fifth, an
+  administrator logs in to the same account during the attack and is blamed for it.
 - Results are better for SSH and web logs than for `sudo` and firewall logs, which were added
   last.
 - The logs are small, synthetic and written by the same people as the system. Expect lower
@@ -168,6 +175,8 @@ python -m pytest
   is marked for review instead of confirmed.
 - Attackers who stay below the alert threshold are not investigated at all. A botnet is
   recognized only if several addresses try the same username within an hour.
+- Commands are attributed to the most recent login with the account. If an attacker and a
+  colleague use the same account at the same time, the wrong one may be blamed.
 - Payloads in request bodies are not detected, because access logs do not contain them.
 - Accuracy has not been measured on real-world data.
 - The live SSH scenario (`lab/victims/ssh-bruteforce`) needs work: its script does not send
@@ -181,18 +190,18 @@ python -m pytest
 - [x] Verifier agent that challenges the Investigator's findings
 - [x] Reporter with commands from vetted templates
 - [x] `sudo` and firewall logs, files that mix log types
-- [ ] Linking the stages of one attack: scan, login, privilege escalation
+- [x] Linking the stages of one attack: scan, login, privilege escalation
 - [x] Labeled evaluation set
 - [ ] Evaluation on public data
 - [x] Detection of distributed SSH attacks
 - [ ] Detection of botnets that rotate usernames and of distributed port scans
-- [ ] Attacks that span several log files
+- [ ] Several log files at once
 
 ## Project layout
 
 ```text
 src/agentic_soc/
-  agents/           Triage, Investigator, Verifier, Reporter and knowledge base nodes
+  agents/           Triage, Investigator, Verifier, Reporter, Correlator and knowledge base
   engine/           Data models, LangGraph graph, pipeline
   knowledge_base/   ChromaDB storage, embeddings, retrieval, seed cases
   utils/            Configuration, Ollama client, log parsers

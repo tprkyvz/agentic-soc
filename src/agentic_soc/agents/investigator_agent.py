@@ -45,6 +45,7 @@ address makes only a few attempts.
 - Reverse shells, shells started from inside an editor or find, setuid bits and deleted security logs are attacks.
 - Creating an account, editing sudoers or stopping a security service can be routine work of an administrator. \
 Look at the other commands of the account before you decide.
+- Many wrong passwords for sudo or su are brute_force.
 - Commands that were refused did not run.""",
     "firewall": """\
 - One source that contacts many different ports or hosts is a port scan, even if every connection was blocked.
@@ -53,7 +54,7 @@ Look at the other commands of the account before you decide.
 _ATTACK_TYPES = {
     "ssh": Literal["brute_force", "credential_stuffing", "other_attack", "not_an_attack"],
     "web": Literal["sql_injection", "xss", "other_attack", "not_an_attack"],
-    "sudo": Literal["privilege_escalation", "not_an_attack"],
+    "sudo": Literal["privilege_escalation", "brute_force", "not_an_attack"],
     "firewall": Literal["port_scan", "not_an_attack"],
 }
 

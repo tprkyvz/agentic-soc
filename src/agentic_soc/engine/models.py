@@ -147,6 +147,28 @@ class MitigationResult(BaseModel):
     example_commands: list[str] = Field(default_factory=list, description="Uygulanabilir komutlar")
 
 
+class IncidentStep(BaseModel):
+    """One step of an attack, with the log line where it began."""
+    timestamp: datetime | None
+    source: str
+    line_no: int
+    phase: str
+    text: str
+    text_en: str = Field(description="For prompts, see VerificationResult.reason_en")
+    technique: str = Field(description="MITRE ATT&CK technique ID")
+
+
+class Incident(BaseModel):
+    """Output of the Correlator Agent: several cases that belong to one attacker."""
+    source_ip: str
+    accounts: list[str] = Field(description="Local accounts the attacker used after logging in")
+    steps: list[IncidentStep]
+    unclear_alone: list[str] = Field(description="Suspects that were not confirmed as an attack on their own")
+    summary: str
+    actions: list[str]
+    errors: list[str] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------------------
 # LangGraph State – graph boyunca taşınan durum
 # ---------------------------------------------------------------------------

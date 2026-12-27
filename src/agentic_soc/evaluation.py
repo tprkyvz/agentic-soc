@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from rich.console import Console
 from rich.table import Table
 
+from .agents.correlator_agent import find_incidents
 from .agents.investigator_agent import investigator_node
 from .agents.triage_agent import triage_node
 from .agents.verifier_agent import verifier_node
@@ -63,13 +64,18 @@ def load_labels(split: str) -> dict[str, dict]:
     return {name: log for name, log in logs.items() if log["split"] == split}
 
 
+def _run_agents(state: AgentState) -> AgentState:
+    state = triage_node(state)
+    if state.triage_result.threat_level != ThreatLevel.BENIGN:
+        state = verifier_node(investigator_node(state))
+    return state
+
+
 def _decide(state: AgentState) -> Result:
     """Run the agents on one event. The caller fills in the label."""
     start = time.time()
-    state = triage_node(state)
+    state = _run_agents(state)
     flagged = state.triage_result.threat_level != ThreatLevel.BENIGN
-    if flagged:
-        state = verifier_node(investigator_node(state))
     confirmed = state.verification_result is not None and state.verification_result.status == "confirmed"
     investigation = state.investigation_result
     return Result.model_construct(
@@ -85,7 +91,7 @@ def _decide(state: AgentState) -> Result:
 def evaluate(split: str, log_type: str | None = None, on_result=lambda result: None) -> list[Result]:
     results = []
     for name, log in load_labels(split).items():
-        if log_type and log["type"] != log_type:
+        if "suspects" not in log or (log_type and log["type"] != log_type):
             continue
         parse_lines, group = _scenario(log["type"])
         events = parse_lines((_LOGS / name).read_text(encoding="utf-8").splitlines(), name)
@@ -98,6 +104,27 @@ def evaluate(split: str, log_type: str | None = None, on_result=lambda result: N
             result = Result(log=name, suspect=suspect, label=Label(**label), **partial.model_dump(exclude_unset=True))
             results.append(result)
             on_result(result)
+    return results
+
+
+def evaluate_incidents(split: str) -> list[dict]:
+    """Compare the joined incidents of the logs that contain whole attacks with the expected ones."""
+    results = []
+    for name, log in load_labels(split).items():
+        if "incidents" not in log:
+            continue
+        parse, group = _scenario(log["type"])
+        events = parse((_LOGS / name).read_text(encoding="utf-8").splitlines(), name)
+        states = [_run_agents(AgentState(event=e, log_events=events)) for e in group(events)]
+        found = {i.source_ip: sorted(i.accounts) for i in find_incidents([s.model_dump() for s in states])}
+        for expected in log["incidents"]:
+            accounts = found.pop(expected["source_ip"], None)
+            results.append({
+                "log": name, "source_ip": expected["source_ip"], "note": expected["note"],
+                "result": "missed" if accounts is None
+                else "correct" if accounts == sorted(expected["accounts"]) else "wrong accounts",
+            })
+        results += [{"log": name, "source_ip": ip, "note": f"accounts: {a}", "result": "invented"} for ip, a in found.items()]
     return results
 
 
@@ -161,20 +188,29 @@ def _print_summary(summary: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure the agents on labeled logs")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
-    parser.add_argument("--type", help="Only logs of this type, for example sudo")
+    parser.add_argument("--type", help="Only logs of this type, for example sudo; \"chain\" for whole attacks")
     parser.add_argument("--model", help=f"Ollama model (default: {settings.ollama_model})")
     parser.add_argument("--json", type=Path, help="Also write the results to this file")
     args = parser.parse_args()
     if args.model:
         settings.ollama_model = args.model
 
-    results = evaluate(args.split, args.type, _print_result)
+    results = evaluate(args.split, args.type, _print_result) if args.type != "chain" else []
     summary = summarize(results)
-    _print_summary(summary)
+    if results:
+        _print_summary(summary)
+
+    incidents = evaluate_incidents(args.split) if args.type in (None, "chain") else []
+    for i in incidents:
+        mark = "[green]✓[/green]" if i["result"] == "correct" else "[red]✗[/red]"
+        console.print(f"{mark} incident {i['source_ip']:16} {i['result']:15} [dim]{i['note']}[/dim]", highlight=False)
+    if incidents:
+        summary["incidents"] = dict(Counter(i["result"] for i in incidents))
+        console.print(f"Incidents: {summary['incidents']}")
     if args.json:
         args.json.write_text(json.dumps(
             {"split": args.split, "model": settings.ollama_model, "summary": summary,
-             "results": [r.model_dump() for r in results]},
+             "results": [r.model_dump() for r in results], "incidents": incidents},
             indent=2, ensure_ascii=False,
         ), encoding="utf-8")
 

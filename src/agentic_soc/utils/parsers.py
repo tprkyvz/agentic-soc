@@ -13,7 +13,7 @@ parse_any_line picks the parser for each line, for files that mix these.
 
 import re
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ..engine.models import Event
 
@@ -68,8 +68,11 @@ def _parse_timestamp(line: str) -> datetime | None:
     if m:
         try:
             ts_str = m.group(1)
-            # Yıl bilgisi yok, mevcut yılı kullan
-            return datetime.strptime(f"{datetime.now().year} {ts_str}", "%Y %b %d %H:%M:%S")
+            # Yıl bilgisi yok, mevcut yılı kullan. A date in the future is from last year:
+            # a log from December is usually still read in January.
+            now = datetime.now()
+            timestamp = datetime.strptime(f"{now.year} {ts_str}", "%Y %b %d %H:%M:%S")
+            return timestamp if timestamp <= now + timedelta(days=1) else timestamp.replace(year=now.year - 1)
         except ValueError:
             pass
     return None
@@ -197,7 +200,8 @@ def find_signatures(text: str) -> dict[str, list[str]]:
 def _parse_web_timestamp(ts_str: str) -> datetime | None:
     """Nginx $time_local damgasını parse et; bulunamazsa None döndür."""
     try:
-        return datetime.strptime(ts_str, _WEB_TS_FORMAT)
+        # Syslog lines carry no time zone, so it is dropped to keep the logs of one machine comparable.
+        return datetime.strptime(ts_str, _WEB_TS_FORMAT).replace(tzinfo=None)
     except ValueError:
         return None
 

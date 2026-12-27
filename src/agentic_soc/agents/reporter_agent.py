@@ -143,9 +143,9 @@ def _fixed_summary(state: AgentState, status: str) -> str:
     return f"{counts} Olay saldırı olarak doğrulanmadı, bir insanın incelemesi gerekiyor."
 
 
-def _summary(state: AgentState, status: str, attack_type: str) -> str:
-    facts = _facts(state, status, attack_type)
-    text = quick_invoke(_SYSTEM_PROMPT, facts, temperature=0).strip()
+def checked_summary(system_prompt: str, facts: str) -> str:
+    """Let the model summarize the facts. Raises ValueError if the text cannot be trusted."""
+    text = quick_invoke(system_prompt, facts, temperature=0).strip()
     if not text or len(text) > _MAX_SUMMARY:
         raise ValueError(f"summary has {len(text)} characters")
     if invented := _numbers(text) - _numbers(facts):
@@ -163,7 +163,7 @@ def reporter_node(state: AgentState) -> AgentState:
     outcome = state.investigation_result.outcome if state.investigation_result else "none"
 
     try:
-        summary = _summary(state, status, attack_type)
+        summary = checked_summary(_SYSTEM_PROMPT, _facts(state, status, attack_type))
     except Exception as e:
         state.errors.append(f"Reporter: {e}")
         summary = _fixed_summary(state, status)

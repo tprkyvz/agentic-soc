@@ -1,0 +1,58 @@
+203.0.113.55 - - [15/Dec/2026:01:00:00 +0300] "GET /p?id=1'+OR+'1'='1 HTTP/1.1" 500 512 "-" "Mozilla/5.0"
+203.0.113.55 - - [15/Dec/2026:01:00:04 +0300] "GET /p?id=1+UNION+SELECT+1,2 HTTP/1.1" 403 512 "-" "Mozilla/5.0"
+203.0.113.55 - - [15/Dec/2026:01:00:08 +0300] "GET /p?id=1;DROP+TABLE+x-- HTTP/1.1" 403 512 "-" "Mozilla/5.0"
+Dec 15 01:20:00 app02 sshd[8731]: Failed password for root from 203.0.113.55 port 34853 ssh2
+Dec 15 01:20:01 app02 sshd[1650]: Failed password for root from 203.0.113.55 port 35781 ssh2
+Dec 15 01:20:02 app02 sshd[3857]: Failed password for root from 203.0.113.55 port 38540 ssh2
+Dec 15 01:20:03 app02 sshd[6929]: Failed password for root from 203.0.113.55 port 59508 ssh2
+Dec 15 01:20:04 app02 sshd[6386]: Failed password for root from 203.0.113.55 port 43097 ssh2
+Dec 15 01:20:05 app02 sshd[2960]: Failed password for root from 203.0.113.55 port 52855 ssh2
+Dec 15 01:20:06 app02 sshd[2638]: Failed password for root from 203.0.113.55 port 52883 ssh2
+Dec 15 01:20:07 app02 sshd[1192]: Failed password for root from 203.0.113.55 port 52044 ssh2
+Dec 15 01:20:08 app02 sshd[6480]: Failed password for root from 203.0.113.55 port 38189 ssh2
+Dec 15 01:20:09 app02 sshd[4428]: Failed password for root from 203.0.113.55 port 53921 ssh2
+Dec 15 01:20:10 app02 sshd[4123]: Failed password for root from 203.0.113.55 port 59334 ssh2
+Dec 15 01:20:11 app02 sshd[6822]: Failed password for root from 203.0.113.55 port 49681 ssh2
+Dec 15 01:20:12 app02 sshd[8677]: Failed password for root from 203.0.113.55 port 45191 ssh2
+Dec 15 01:20:13 app02 sshd[5357]: Failed password for root from 203.0.113.55 port 47576 ssh2
+Dec 15 01:20:14 app02 sshd[5012]: Failed password for root from 203.0.113.55 port 41789 ssh2
+Dec 15 01:20:15 app02 sshd[8282]: Failed password for root from 203.0.113.55 port 34177 ssh2
+Dec 15 01:20:16 app02 sshd[8035]: Failed password for root from 203.0.113.55 port 33899 ssh2
+Dec 15 01:20:17 app02 sshd[3882]: Failed password for root from 203.0.113.55 port 48233 ssh2
+Dec 15 01:20:18 app02 sshd[8533]: Failed password for root from 203.0.113.55 port 43435 ssh2
+Dec 15 01:20:19 app02 sshd[8336]: Failed password for root from 203.0.113.55 port 45452 ssh2
+Dec 15 01:20:20 app02 sshd[4370]: Failed password for root from 203.0.113.55 port 50227 ssh2
+Dec 15 01:20:21 app02 sshd[2247]: Failed password for root from 203.0.113.55 port 51366 ssh2
+Dec 15 01:20:22 app02 sshd[2353]: Failed password for root from 203.0.113.55 port 40737 ssh2
+Dec 15 01:20:23 app02 sshd[2789]: Failed password for root from 203.0.113.55 port 33781 ssh2
+Dec 15 01:20:24 app02 sshd[2347]: Failed password for root from 203.0.113.55 port 43654 ssh2
+Dec 15 03:00:00 app02 sshd[5079]: Failed password for backup from 203.0.113.56 port 49719 ssh2
+Dec 15 03:00:01 app02 sshd[3846]: Failed password for backup from 203.0.113.56 port 49834 ssh2
+Dec 15 03:00:02 app02 sshd[6425]: Failed password for backup from 203.0.113.56 port 51346 ssh2
+Dec 15 03:00:03 app02 sshd[2389]: Failed password for backup from 203.0.113.56 port 47602 ssh2
+Dec 15 03:00:04 app02 sshd[7427]: Failed password for backup from 203.0.113.56 port 46587 ssh2
+Dec 15 03:00:05 app02 sshd[6916]: Failed password for backup from 203.0.113.56 port 50215 ssh2
+Dec 15 03:00:06 app02 sshd[8326]: Failed password for backup from 203.0.113.56 port 57998 ssh2
+Dec 15 03:00:07 app02 sshd[3883]: Failed password for backup from 203.0.113.56 port 58878 ssh2
+Dec 15 03:00:08 app02 sshd[5761]: Failed password for backup from 203.0.113.56 port 44592 ssh2
+Dec 15 03:00:09 app02 sshd[3864]: Accepted password for backup from 203.0.113.56 port 47606 ssh2
+Dec 15 03:02:00 app02 sudo:   backup : TTY=pts/0 ; PWD=/home/backup ; USER=root ; COMMAND=/usr/bin/find / -name x -exec /bin/sh ;
+Dec 15 03:02:25 app02 sudo:   backup : TTY=pts/0 ; PWD=/home/backup ; USER=root ; COMMAND=/usr/bin/tee -a /root/.ssh/authorized_keys
+Dec 15 04:00:00 app02 kernel: [9000.269014] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=49415 PROTO=TCP SPT=46102 DPT=21 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:02 app02 kernel: [9001.849890] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=48405 PROTO=TCP SPT=48119 DPT=22 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:04 app02 kernel: [9002.786723] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=34758 PROTO=TCP SPT=41188 DPT=23 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:06 app02 kernel: [9003.613816] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=18292 PROTO=TCP SPT=49320 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:08 app02 kernel: [9004.625169] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=33777 PROTO=TCP SPT=59090 DPT=80 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:10 app02 kernel: [9005.471116] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=43365 PROTO=TCP SPT=47899 DPT=110 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:12 app02 kernel: [9006.583406] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=22989 PROTO=TCP SPT=51602 DPT=139 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:14 app02 kernel: [9007.861145] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=36542 PROTO=TCP SPT=56716 DPT=143 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:16 app02 kernel: [9008.578728] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=31891 PROTO=TCP SPT=54590 DPT=443 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:18 app02 kernel: [9009.332585] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=21278 PROTO=TCP SPT=59695 DPT=445 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:20 app02 kernel: [9010.833554] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=54725 PROTO=TCP SPT=38441 DPT=3306 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:22 app02 kernel: [9011.746285] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=17573 PROTO=TCP SPT=58329 DPT=3389 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:24 app02 kernel: [9012.603071] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=20288 PROTO=TCP SPT=42938 DPT=5432 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:26 app02 kernel: [9013.938083] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=46282 PROTO=TCP SPT=49523 DPT=6379 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:28 app02 kernel: [9014.689497] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=33932 PROTO=TCP SPT=49625 DPT=8080 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 04:00:30 app02 kernel: [9015.783057] [UFW BLOCK] IN=eth0 OUT= MAC=52:54:00:12:34:56 SRC=203.0.113.57 DST=198.51.100.10 LEN=44 TTL=52 ID=40358 PROTO=TCP SPT=52265 DPT=9200 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec 15 07:50:00 app02 sshd[2322]: Accepted publickey for backup from 10.0.0.6 port 37479 ssh2
+Dec 15 07:52:00 app02 sudo:   backup : TTY=pts/0 ; PWD=/home/backup ; USER=root ; COMMAND=/usr/bin/rsync -a /etc /srv/backup
