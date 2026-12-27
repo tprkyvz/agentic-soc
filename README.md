@@ -16,18 +16,16 @@ leave it. The default model fits on a laptop GPU with 4 GB of VRAM.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     L[Log file] --> P[Parsers]
-    P --> T{Triage<br/>rules}
+    P --> T{Triage: rules}
     T -->|benign| D[Discard]
-    T -->|suspicious or<br/>malicious| I[Investigator<br/>LLM + tools]
+    T -->|suspicious or malicious| I[Investigator: LLM + tools]
     I <-->|timeline, search| E[(Parsed log)]
-    I --> Q[Similar cases<br/>RAG]
-    Q --> A[Analyst<br/>LLM]
-    A --> M[Mitigation<br/>LLM]
-    M --> S[Save case]
-    S -.-> K[(Knowledge base)]
-    K -.-> Q
+    I --> A[Analyst: LLM]
+    K[(Knowledge base)] -->|similar cases| A
+    A --> M[Mitigation: LLM]
+    M -->|new case| K
 ```
 
 | Stage | Role |
