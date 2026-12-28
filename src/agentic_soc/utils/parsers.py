@@ -26,8 +26,9 @@ from ..engine.models import Event
 # The greedy (.*) makes the last occurrence win, which is the one sshd wrote.
 
 # Örnek: "Failed password for root from 192.168.1.100 port 54321 ssh2"
+# With PAM, sshd may ask for the password through "keyboard-interactive/pam".
 _FAILED_PASSWORD = re.compile(
-    r"Failed password for (?:invalid user )?(.*) from (\S+) port (\d+)",
+    r"Failed (?:password|keyboard-interactive/pam) for (?:invalid user )?(.*) from (\S+) port (\d+)",
     re.IGNORECASE,
 )
 
@@ -39,7 +40,7 @@ _INVALID_USER = re.compile(
 
 # Örnek: "Accepted password for bedian from 10.0.0.1 port 22 ssh2"
 _ACCEPTED = re.compile(
-    r"Accepted (?:password|publickey) for (.*) from (\S+) port (\d+)",
+    r"Accepted (?:password|publickey|keyboard-interactive/pam) for (.*) from (\S+) port (\d+)",
     re.IGNORECASE,
 )
 
@@ -52,6 +53,10 @@ _SYSLOG_PROGRAM = re.compile(r"^(?:\w{3}\s+\d{1,2}\s+[\d:]{8}|\d{4}-\S+)\s+\S+\s
 # The process ID connects the end of a session, which names no address, with its login.
 _SSHD_PID = re.compile(r"\bsshd(?:-session)?\[(\d+)\]:")
 _SESSION_CLOSED = "pam_unix(sshd:session): session closed for user"
+
+# rsyslog can shorten equal lines: "message repeated 5 times: [ Failed password for ... ]". Matched only at the
+# start of the message, so that a username cannot claim a number.
+_REPEATED = re.compile(r"message repeated (\d{1,9}) times: \[ ")
 
 # Syslog timestamp: "Jun 23 14:05:01"
 _SYSLOG_TS = re.compile(
@@ -112,6 +117,8 @@ def parse_ssh_line(raw_line: str, source: str = "", line_no: int | None = None) 
 
     m = _SSHD_PID.search(line)
     pid = m.group(1) if m else None
+    repeated = _REPEATED.match(_program(line)[1])
+    attempts = int(repeated.group(1)) if repeated else 1
 
     for action, pattern in _SSH_PATTERNS:
         m = pattern.search(line)
@@ -121,7 +128,7 @@ def parse_ssh_line(raw_line: str, source: str = "", line_no: int | None = None) 
                 action=action,
                 username=m.group(1) or None,
                 source_ip=m.group(2),
-                details={"port": m.group(3), "pid": pid},
+                details={"port": m.group(3), "pid": pid, "attempts": attempts},
             )
 
     # SSH ile ilgili ama kategorize edilemeyen satır

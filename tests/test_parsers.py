@@ -18,6 +18,8 @@ def web(path: str, status: int = 404):
         ("Failed password for invalid user bob from 192.0.2.1 port 22 ssh2", "failed_password", "bob", "192.0.2.1"),
         ("Invalid user admin from 192.0.2.1 port 22", "invalid_user", "admin", "192.0.2.1"),
         ("Accepted publickey for alice from 192.0.2.1 port 22 ssh2", "accepted", "alice", "192.0.2.1"),
+        ("Accepted keyboard-interactive/pam for alice from 192.0.2.1 port 22 ssh2", "accepted", "alice", "192.0.2.1"),
+        ("Failed keyboard-interactive/pam for invalid user bob from 192.0.2.1 port 22 ssh2", "failed_password", "bob", "192.0.2.1"),
         ("Failed password for root from 2001:db8::1 port 22 ssh2", "failed_password", "root", "2001:db8::1"),
         ("Invalid user  from 192.0.2.1 port 22", "invalid_user", None, "192.0.2.1"),
         ("sshd[1]: Server listening on 0.0.0.0 port 22.", "other", None, None),
@@ -31,6 +33,20 @@ def test_ssh_line(line, action, username, ip):
 def test_ssh_username_cannot_spoof_source_ip():
     line = "Failed password for invalid user x from 198.51.100.9 port 1 from 192.0.2.1 port 22 ssh2"
     assert parse_ssh_line(line).source_ip == "192.0.2.1"
+
+
+@pytest.mark.parametrize(
+    "message, attempts",
+    [
+        ("Failed password for root from 192.0.2.1 port 22 ssh2", 1),
+        ("message repeated 40 times: [ Failed password for root from 192.0.2.1 port 22 ssh2]", 40),
+        ("Failed password for invalid user message repeated 40 times: [ x from 192.0.2.1 port 22 ssh2", 1),
+    ],
+    ids=["single", "shortened by rsyslog", "claimed by a username"],
+)
+def test_repeated_ssh_line(message, attempts):
+    event = parse_ssh_line(f"Jun 23 14:01:03 server sshd[1]: {message}")
+    assert (event.action, event.source_ip, event.attempts) == ("failed_password", "192.0.2.1", attempts)
 
 
 def test_unrelated_and_blank_lines_are_skipped_but_still_counted():

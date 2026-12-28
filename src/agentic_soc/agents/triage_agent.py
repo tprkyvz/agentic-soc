@@ -48,8 +48,7 @@ def _triage_ssh(event: SecurityEvent) -> TriageResult:
         return TriageResult(
             threat_level=ThreatLevel.MALICIOUS,
             reason=(
-                f"{failed} başarısız giriş denemesi tespit edildi "
-                f"({settings.triage_time_window_seconds}s içinde). "
+                f"{failed} başarısız giriş denemesi tespit edildi. "
                 f"Eşik: {mal_thresh}. Kaynak IP: {event.source_ip}. "
                 f"Denenen kullanıcılar: {', '.join(event.indicators[:5])}"
             ),

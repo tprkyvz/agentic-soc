@@ -98,6 +98,31 @@ def test_ssh_networks(ip, related, attempts, status):
     assert verifier_node(state).verification_result.status == status
 
 
+@pytest.mark.parametrize(
+    "attempts, gap, status",
+    [
+        ([("root", 500, 1)], 1, "confirmed"),
+        ([("root", 500, 0)], 1, "disputed"),
+        ([("svc", 60, 1)], 60, "disputed"),
+        ([("svc", 60, 0), ("ayse", 0, 1)], 1, "disputed"),
+    ],
+    ids=["guessed the password", "never got in", "slow job, password corrected", "somebody else logged in"],
+)
+def test_many_failures_from_the_internal_network(attempts, gap, status):
+    state = accused("ssh", ssh_lines(*attempts, gap=gap, ip="10.0.0.1"))
+    assert verifier_node(state).verification_result.status == status
+
+
+@pytest.mark.parametrize("repeats, seconds, status", [(5, 50, "disputed"), (5, 5, "confirmed"), (40, 400, "confirmed")])
+def test_shortened_lines_keep_their_number_and_speed(repeats, seconds, status):
+    failure = f"Failed password for ayse from {IP} port 1 ssh2"
+    lines = [
+        f"Dec 07 12:00:00 srv sshd[1]: {failure}",
+        f"Dec 07 12:{seconds // 60:02}:{seconds % 60:02} srv sshd[1]: message repeated {repeats} times: [ {failure}]",
+    ]
+    assert verifier_node(accused("ssh", lines)).verification_result.status == status
+
+
 def web_line(path, status=200):
     return f'{IP} - - [07/Dec/2026:12:00:00 +0000] "GET {path} HTTP/1.1" {status} 1 "-" "x"'
 

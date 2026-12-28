@@ -19,6 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from ..engine.models import AgentState, Event, VerificationResult
+from ..utils.config import settings
 from ..utils.llm_client import get_llm
 from ..utils.network import is_internal
 from ..utils.parsers import CLEAR_SUDO_SIGNATURES, decode_url, find_signatures
@@ -35,6 +36,9 @@ _MAX_WRONG_BEFORE_LOGIN = 2     # the same, if the person did log in under anoth
 _MIN_SERVICE_FAILURES = 5
 _MIN_SERVICE_SECONDS = 30
 _SERVICE_JITTER = 0.1           # allowed deviation from the typical interval
+
+# Enough to outweigh the other gaps without building a huge list from one line.
+_MAX_REPEATS = 1000
 
 # Late replies to our own connections: from a well-known port to a temporary one.
 _WELL_KNOWN_PORTS = range(1, 1024)
@@ -79,10 +83,17 @@ def _ssh_innocent_explanation(events: list[Event], related_ips: list[str]) -> tu
             )
         return None  # one person does not use several addresses within an hour
     accepted = {e.username for e in events if e.action == "accepted"}
-    failures = Counter(e.username for e in failed)
+    failures = Counter()
+    for e in failed:
+        failures[e.username] += e.attempts
+    total = failures.total()
     wrong = failures.keys() - accepted
-    times = [e.timestamp for e in failed if e.timestamp]
-    gaps = [(b - a).total_seconds() for a, b in zip(times, times[1:])]
+    timed = [e for e in failed if e.timestamp]
+    # A line that stands for several attempts covers the time since the line before it.
+    gaps = [
+        (b.timestamp - a.timestamp).total_seconds() / b.attempts
+        for a, b in zip(timed, timed[1:]) for _ in range(min(b.attempts, _MAX_REPEATS))
+    ]
     typical = median(gaps) if gaps else None
 
     if (
@@ -98,7 +109,7 @@ def _ssh_innocent_explanation(events: list[Event], related_ips: list[str]) -> tu
     if (
         len(failures) == 1
         and not accepted
-        and len(failed) >= _MIN_SERVICE_FAILURES
+        and total >= _MIN_SERVICE_FAILURES
         and typical is not None
         and typical >= _MIN_SERVICE_SECONDS
         and all(abs(gap - typical) <= typical * _SERVICE_JITTER for gap in gaps)
@@ -109,7 +120,13 @@ def _ssh_innocent_explanation(events: list[Event], related_ips: list[str]) -> tu
             f"One username is retried every {typical:.0f} seconds, which fits a service or scheduled job "
             "that still uses an old password.",
         )
-    if internal and len(failures) == 1:
+    # A broken automation gets in once somebody corrects the password, but not after a fast series of guesses.
+    guessed = (
+        failures.keys() & accepted
+        and total >= settings.triage_malicious_threshold
+        and (typical is None or typical < _MIN_SERVICE_SECONDS)
+    )
+    if internal and len(failures) == 1 and not guessed:
         return (
             "İç ağdan tek bir kullanıcı adı deneniyor; parolası yanlış ayarlanmış bir otomasyon olabilir.",
             "An internal address tries one single username, which fits automation with a wrong password.",

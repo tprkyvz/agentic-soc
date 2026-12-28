@@ -9,7 +9,7 @@ while somebody was logged in to it from that IP. The model only writes the summa
 
 from datetime import datetime, timedelta
 
-from ..engine.models import AgentState, Event, Incident, IncidentStep
+from ..engine.models import AgentState, Event, Incident, IncidentStep, ThreatLevel
 from ..utils.progress import emit
 from . import playbooks
 from .reporter_agent import checked_summary
@@ -114,7 +114,7 @@ def _network_steps(state: AgentState) -> list[IncidentStep]:
         for name, e in logins.items()
     ]
     if failed:
-        n = len(failed)
+        n = sum(e.attempts for e in failed)
         steps.append(_step(
             failed[0], "İlk erişim", f"SSH'te {n} başarısız giriş denemesi yaptı",
             f"made {n} failed SSH login attempts", "T1110.001",
@@ -225,7 +225,9 @@ def find_incidents(results: list[dict]) -> list[Incident]:
     sudo_cases = {s.event.username: s for s in states if s.event.target_service == "sudo"}
     by_ip: dict[str, list[AgentState]] = {}
     for s in states:
-        if s.event.source_ip:
+        # A few ordinary connections are not a scan. A login that looked harmless still matters.
+        harmless = s.triage_result is not None and s.triage_result.threat_level == ThreatLevel.BENIGN
+        if s.event.source_ip and not (harmless and s.event.target_service == "firewall"):
             by_ip.setdefault(s.event.source_ip, []).append(s)
 
     attackers = {ip for ip, cases in by_ip.items() if any(map(_confirmed, cases))}

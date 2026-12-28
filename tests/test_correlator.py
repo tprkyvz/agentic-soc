@@ -99,8 +99,9 @@ def test_ordinary_commands_after_a_break_in_are_part_of_it():
         [scan("02:00:00")],
         [scan("02:00:00"), login("09:00:00", "aylin", ADMIN), sudo("09:01:00", "aylin", "/usr/bin/id")],
         [sudo("09:01:00", "aylin", ROOT_SHELL), login("09:05:00", "aylin", ADMIN)],
+        [scan("02:09:00", ports=1), login("02:10:00", "deploy", failures=12)],
     ],
-    ids=["administrator", "scan only", "unrelated", "login after the command"],
+    ids=["administrator", "scan only", "unrelated", "login after the command", "ordinary connection is not a scan"],
 )
 def test_no_incident(parts):
     assert incidents(*parts) == []

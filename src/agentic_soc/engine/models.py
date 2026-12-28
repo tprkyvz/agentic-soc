@@ -66,6 +66,11 @@ class Event(BaseModel):
     signatures: list[str] = Field(default_factory=list, description="Matched attack signatures")
     details: dict[str, Any] = Field(default_factory=dict, description="Fields specific to the log type")
 
+    @property
+    def attempts(self) -> int:
+        """How many attempts this line stands for."""
+        return self.details.get("attempts", 1)
+
 
 # ---------------------------------------------------------------------------
 # Normalize edilmiş güvenlik olayı

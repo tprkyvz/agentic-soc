@@ -88,7 +88,7 @@ def _group_ssh_events(
 
     security_events = []
     for ip, events in by_ip.items():
-        failed = sum(1 for e in events if e.action == "failed_password")
+        failed = sum(e.attempts for e in events if e.action == "failed_password")
         success = sum(1 for e in events if e.action == "accepted")
         usernames = list(dict.fromkeys(e.username for e in events if e.username))  # sıralı unique
 
@@ -273,12 +273,12 @@ def _print_report(state_dict: dict) -> None:
     t.add_column("Değer")
     t.add_row("Tehdit Seviyesi", f"[bold {color}]{level_str}[/bold {color}]")
     t.add_row("Güven Skoru", f"%{int(triage.confidence * 100)}")
-    t.add_row("Şüpheli", state.event.suspect)
+    t.add_row("Şüpheli", escape(state.event.suspect))
     t.add_row("Hedef Servis", state.event.target_service)
     t.add_row("Başarısız/Engellenen", str(state.event.failed_attempts))
     t.add_row("Başarılı", str(state.event.successful_attempts))
-    t.add_row("Göstergeler", ", ".join(state.event.indicators[:5]) or "—")
-    t.add_row("Triage Gerekçesi", triage.reason)
+    t.add_row("Göstergeler", escape(", ".join(state.event.indicators[:5])) or "—")
+    t.add_row("Triage Gerekçesi", escape(triage.reason))
     console.print(t)
 
     if investigation:
@@ -334,7 +334,7 @@ def _print_report(state_dict: dict) -> None:
         console.print(Panel(mit_text, title="[bold green]🛠️  Önerilen Adımlar[/bold green]", border_style="green"))
 
     if state.errors:
-        console.print(f"\n[dim yellow]⚠ Uyarılar: {'; '.join(state.errors)}[/dim yellow]")
+        console.print(f"\n[dim yellow]⚠ Uyarılar: {escape('; '.join(state.errors))}[/dim yellow]")
 
     console.rule()
 
@@ -358,7 +358,7 @@ def _print_incident(incident: Incident) -> None:
     if incident.errors:
         text.append(f"\n⚠ {'; '.join(incident.errors)}", style="dim yellow")
     console.print()
-    console.print(Panel(text, title=f"[bold red]🔗 Birleşik Saldırı – {' veya '.join(incident.source_ips)}[/bold red]", border_style="red"))
+    console.print(Panel(text, title=f"[bold red]🔗 Birleşik Saldırı – {escape(' veya '.join(incident.source_ips))}[/bold red]", border_style="red"))
 
 
 # ---------------------------------------------------------------------------
@@ -440,7 +440,7 @@ def _run_on_events(security_events: list[SecurityEvent], parsed: list[Event]) ->
     """SecurityEvent listesini graph'tan geçir ve raporları bas."""
     results = []
     for event in security_events:
-        console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | Şüpheli: {event.suspect} | Başarısız: {event.failed_attempts}[/dim]")
+        console.print(f"\n[dim]▶ Olay işleniyor: {event.event_id[:8]}... | Şüpheli: {escape(event.suspect)} | Başarısız: {event.failed_attempts}[/dim]")
         result = _investigate(event, parsed)
         _print_report(result)
         results.append(result)

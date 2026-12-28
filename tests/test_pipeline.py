@@ -6,6 +6,7 @@ import pytest
 
 from src.agentic_soc.agents.triage_agent import triage_node
 from src.agentic_soc.engine.models import AgentState
+from src.agentic_soc.engine import pipeline
 from src.agentic_soc.engine.pipeline import _scenario, analyze_log_text
 
 LOGS = Path(__file__).resolve().parents[1] / "lab" / "logs"
@@ -114,3 +115,26 @@ def test_login_after_a_few_failures(ip, failures, level):
 @pytest.mark.parametrize("log_type", ["ssh", "web"])
 def test_no_relevant_lines(log_type):
     assert analyze_log_text("nothing to see here", log_type=log_type) == []
+
+
+def test_repeated_lines_count_as_many_attempts():
+    parse_lines, group = _scenario("ssh")
+    line = "Dec 07 12:00:00 srv sshd[1]: message repeated 40 times: [ Failed password for root from 203.0.113.1 port 1 ssh2]"
+    (event,) = group(parse_lines([line]))
+    assert (event.failed_attempts, threat(event)) == (40, "malicious")
+
+
+def test_reason_claims_no_time_span():
+    # The failures of a file can be months apart; the time window applies to the live mode only.
+    events = ssh_events(*[(f"{hour:02}:00:00", "203.0.113.1", "root", False) for hour in range(24)])
+    reason = triage_node(AgentState(event=events["203.0.113.1"])).triage_result.reason
+    assert "24 başarısız" in reason and "içinde" not in reason
+
+
+def test_markup_in_a_username_is_printed_as_it_is():
+    """The CLI must not interpret text from the log: a closing tag used to stop the report."""
+    events = ssh_events(*[(f"12:00:0{i}", "203.0.113.1", "a[/bold]", False) for i in range(6)])
+    state = triage_node(AgentState(event=events["203.0.113.1"], errors=["Reporter: [/red]"]))
+    with pipeline.console.capture() as output:
+        pipeline._print_report(state.model_dump())
+    assert "a[/bold]" in output.get() and "Reporter: [/red]" in output.get()
