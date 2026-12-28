@@ -3,636 +3,959 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Agentic SOC — Dashboard</title>
+<title>Agentic SOC</title>
 <style>
+  /* Three decisions, three colors, always together with a shape and a word: attack ■, review ▲, safe ●.
+     Blue is reserved for "an agent is working on this" and for things that can be clicked. */
   :root {
     color-scheme: light;
-    --page:          #f5f7f6;
-    --surface:       #ffffff;
-    --surface-2:     #eef1f0;
-    --border:        rgba(14, 23, 21, 0.11);
-    --border-2:      rgba(14, 23, 21, 0.07);
-    --ink:           #10181a;
-    --ink-2:         #4a5658;
-    --ink-3:         #7c8888;
-    --accent:        #0e7f8c;
-    --accent-ink:    #075e68;
-    --accent-soft:   rgba(14, 127, 140, 0.10);
-    --accent-soft-2: rgba(14, 127, 140, 0.20);
-    --good:          #0ca30c;
-    --warning:       #c98500;
-    --serious:       #d1653a;
-    --critical:      #d03b3b;
-    --good-soft:     rgba(12, 163, 12, 0.12);
-    --warning-soft:  rgba(201, 133, 0, 0.14);
-    --serious-soft:  rgba(209, 101, 58, 0.13);
-    --critical-soft: rgba(208, 59, 59, 0.12);
-    --shadow: 0 1px 2px rgba(16, 24, 26, 0.04), 0 8px 24px rgba(16, 24, 26, 0.05);
+    --bg: #eef1f6; --surface: #ffffff; --ink: #14213a; --ink-2: #4a5672; --line: #cdd5e2;
+    --act: #2346c4; --act-fill: #2346c4; --act-soft: #dfe6ff;
+    --attack: #a81627; --attack-soft: #fbdfe1; --attack-line: #e9b9be;
+    --review: #7a4b00; --review-soft: #ffe6ad;
+    --safe: #0b6152; --safe-soft: #cfeee6;
+    --band-live: #14213a; --band-attack: #a81627; --band-safe: #0b6152;
+    --band-review: #ffd36b; --band-review-ink: #2b1c00;
   }
   @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
       color-scheme: dark;
-      --page: #0a0e10; --surface: #12181b; --surface-2: #171e21;
-      --border: rgba(255,255,255,0.09); --border-2: rgba(255,255,255,0.06);
-      --ink: #edf3f3; --ink-2: #a7b3b4; --ink-3: #71807f;
-      --accent: #3fc2cf; --accent-ink: #7fdae3;
-      --accent-soft: rgba(63,194,207,0.13); --accent-soft-2: rgba(63,194,207,0.24);
-      --good: #21b64b; --warning: #e0a422; --serious: #e37c52; --critical: #e6605c;
-      --good-soft: rgba(33,182,75,0.14); --warning-soft: rgba(224,164,34,0.14);
-      --serious-soft: rgba(227,124,82,0.14); --critical-soft: rgba(230,96,92,0.14);
-      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+      --bg: #0f1626; --surface: #18213a; --ink: #eef2fb; --ink-2: #aebad2; --line: #33405e;
+      --act: #a3b7ff; --act-fill: #3354d1; --act-soft: #25335f;
+      --attack: #ffb0b7; --attack-soft: #4b1822; --attack-line: #6d2a36;
+      --review: #ffd98a; --review-soft: #4a3608;
+      --safe: #8fe0cd; --safe-soft: #0f4038;
+      --band-live: #1d2a4a; --band-attack: #971424; --band-safe: #0b5a4c;
+      --band-review: #f0c257; --band-review-ink: #2b1c00;
     }
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --page: #0a0e10; --surface: #12181b; --surface-2: #171e21;
-    --border: rgba(255,255,255,0.09); --border-2: rgba(255,255,255,0.06);
-    --ink: #edf3f3; --ink-2: #a7b3b4; --ink-3: #71807f;
-    --accent: #3fc2cf; --accent-ink: #7fdae3;
-    --accent-soft: rgba(63,194,207,0.13); --accent-soft-2: rgba(63,194,207,0.24);
-    --good: #21b64b; --warning: #e0a422; --serious: #e37c52; --critical: #e6605c;
-    --good-soft: rgba(33,182,75,0.14); --warning-soft: rgba(224,164,34,0.14);
-    --serious-soft: rgba(227,124,82,0.14); --critical-soft: rgba(230,96,92,0.14);
-    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    --bg: #0f1626; --surface: #18213a; --ink: #eef2fb; --ink-2: #aebad2; --line: #33405e;
+    --act: #a3b7ff; --act-fill: #3354d1; --act-soft: #25335f;
+    --attack: #ffb0b7; --attack-soft: #4b1822; --attack-line: #6d2a36;
+    --review: #ffd98a; --review-soft: #4a3608;
+    --safe: #8fe0cd; --safe-soft: #0f4038;
+    --band-live: #1d2a4a; --band-attack: #971424; --band-safe: #0b5a4c;
+    --band-review: #f0c257; --band-review-ink: #2b1c00;
   }
 
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    background: var(--page); color: var(--ink);
-    font-family: -apple-system, "Segoe UI", system-ui, Roboto, sans-serif;
-    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  [hidden] { display: none !important; }
+  html { scroll-padding: 16px 0 84px; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.4 system-ui, "Noto Sans", "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+  h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  h2 { font-size: 20px; line-height: 1.25; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  small { font-size: 15px; }
+  code, .raw { font-family: ui-monospace, "Cascadia Mono", "Noto Sans Mono", Consolas, monospace; font-size: 14px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
+  .quiet { color: var(--ink-2); }
+  #spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+  button, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; border-radius: 4px; }
+  h1:focus { outline: none; }
+  .btn { background: var(--act-fill); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+  .btn.big { font-size: 19px; padding: 13px 26px; }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.plain { background: none; color: var(--act); box-shadow: inset 0 0 0 2px var(--act); }
+  .link { background: none; border: 0; padding: 2px 0; color: var(--act); cursor: pointer; text-align: left;
+    text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  .top { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 15px; }
+  .top .wrap { display: flex; align-items: center; gap: 6px 18px; min-height: 50px; padding-top: 6px; padding-bottom: 6px; flex-wrap: wrap; }
+  .top b { font-size: 17px; }
+  .grow { flex: 1; }
+  .model::before { content: "●"; margin-right: 6px; color: var(--ink-2); }
+  .model.ok::before { color: var(--safe); }
+  .model.bad { color: var(--attack); font-weight: 700; }
+  .model.bad::before { content: "■"; color: inherit; }
+
+  .tag { display: inline-block; font-weight: 700; font-size: 15px; padding: 4px 10px; border-radius: 5px; white-space: nowrap; }
+  .tag.attack { background: var(--attack-soft); color: var(--attack); }
+  .tag.review { background: var(--review-soft); color: var(--review); }
+  .tag.safe { background: var(--safe-soft); color: var(--safe); }
+  .tag.now { background: var(--act-soft); color: var(--act); }
+  .tag.wait { color: var(--ink-2); padding-left: 0; font-weight: 400; }
+
+  /* The band says the most important thing at any moment: who works now, later the decision. */
+  .band { background: var(--band-live); color: #fff; }
+  .band.attack { background: var(--band-attack); }
+  .band.safe { background: var(--band-safe); }
+  .band.review { background: var(--band-review); color: var(--band-review-ink); }
+  .band .wrap { padding-top: 22px; padding-bottom: 20px; }
+  .band h1 { font-size: clamp(26px, 3.15vw, 42px); font-weight: 750; letter-spacing: -.015em; line-height: 1.14; text-wrap: balance; }
+  .band.live h1 { font-size: clamp(24px, 2.8vw, 36px); min-height: 1.14em; }
+  .band p { font-size: 18px; margin-top: 6px; }
+  .band :focus-visible { outline-color: currentColor; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 24px; margin-top: 18px; }
+  .facts.three { grid-template-columns: 1fr 1.1fr 2fr; }
+  .facts dt { font-size: 15px; }
+  .facts dd { font-size: 23px; font-weight: 700; line-height: 1.25; }
+  .facts dd small { display: block; font-weight: 400; line-height: 1.35; }
+  .facts dd.text { font-size: 18px; font-weight: 400; line-height: 1.35; }
+  .bar { height: 8px; border-radius: 4px; margin-top: 16px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #9db2ff; border-radius: 4px; transition: width .4s; }
+  .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 16px; }
+  .pick button { background: none; border: 0; box-shadow: inset 0 0 0 1.5px currentColor; border-radius: 5px; padding: 4px 11px; cursor: pointer; font-size: 16px; }
+  .pick button[aria-pressed="true"] { background: #fff; color: #14213a; font-weight: 700; }
+
+  .cols { display: grid; grid-template-columns: 1.45fr 1fr; gap: 28px 40px; padding-top: 20px; padding-bottom: 24px; }
+  .cols > * { min-width: 0; }
+  .cols h2 { margin-bottom: 6px; }
+
+  .story li { border-bottom: 1px solid var(--line); padding: 7.5px 0; }
+  .story .step { display: grid; grid-template-columns: 58px minmax(0, 1.15fr) minmax(0, 1fr) 76px; gap: 0 12px; align-items: baseline; }
+  .story time { font-weight: 700; color: var(--attack); }
+  .story.neutral time { color: var(--ink); }
+  .story b { font-size: 18px; line-height: 1.25; }
+  .story .step span { color: var(--ink-2); font-size: 16px; line-height: 1.3; }
+  .story .link { font-size: 15px; justify-self: end; }
+  .proof { background: var(--surface); border-left: 4px solid var(--act-fill); padding: 10px 14px; margin: 8px 0 4px; }
+  .proof small { display: block; color: var(--ink-2); margin-top: 6px; }
+
+  .todo { counter-reset: n; }
+  .todo li { counter-increment: n; position: relative; padding: 5px 0 5px 38px; min-height: 36px; }
+  .todo li::before { content: counter(n); position: absolute; left: 0; top: 4px; width: 26px; height: 26px; line-height: 26px;
+    text-align: center; border-radius: 50%; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; }
+  .note { margin-top: 12px; color: var(--ink-2); font-size: 16px; }
+
+  /* Stays at the lower edge of the window until the reader reaches the table it belongs to. */
+  .strip { position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 16px; }
+  .strip .wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+
+  .board { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+  .board th, .board td { text-align: left; vertical-align: middle; padding: 7px 12px 7px 0; height: 54px; border-bottom: 1px solid var(--line); font-weight: 400; line-height: 1.25; }
+  .board th:first-child, .board td:first-child { padding-left: 14px; }
+  .board thead th { font-weight: 700; font-size: 18px; }
+  .board thead small { display: block; font-weight: 400; font-size: 14px; color: var(--ink-2); }
+  .board thead th.on { color: var(--act); box-shadow: inset 0 -4px var(--act-fill); }
+  .board .who { font-weight: 700; }
+  .board .who + small, .board .why { display: block; font-size: 14px; color: var(--ink-2); font-weight: 400; }
+  .board .link.who { color: inherit; text-decoration-color: var(--act); }
+  .board .now td, .board .now th { background: var(--surface); }
+  .board .now th:first-child { box-shadow: inset 5px 0 var(--act-fill); }
+  .board .waiting .who { font-weight: 400; color: var(--ink-2); }
+  .cell::before { content: "✓"; color: var(--ink-2); margin-right: 7px; }
+  .cell.unsure::before { content: "?"; color: var(--review); font-weight: 700; }
+  .cell.out::before { content: "●"; color: var(--safe); font-size: 12px; }
+  .cell.fail::before { content: "!"; color: var(--review); font-weight: 700; }
+  .cell.skip { color: var(--ink-2); }
+  .cell.skip::before { content: ""; display: inline-block; width: 24px; margin: 0; vertical-align: middle; border-top: 2px solid var(--line); }
+  .cell.on { display: block; background: var(--act-fill); color: #fff; font-weight: 700; font-size: 16px; padding: 8px 12px; border-radius: 6px; margin-left: -12px; }
+  .cell.on::before { content: none; }
+  .board .group > tr > * { background: var(--attack-soft); border-color: var(--attack-line); }
+  .board .group > tr > *:first-child { box-shadow: inset 6px 0 var(--attack); }
+  .board .group .head th { height: 42px; font-weight: 700; color: var(--attack); }
+  .board .group .detail > td, .board .detail > td { background: var(--surface); height: auto; padding: 18px 20px 22px; }
+
+  .case { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 36px; }
+  .case > * { min-width: 0; }
+  .who-said > div { display: grid; grid-template-columns: 116px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .who-said dt { font-weight: 700; }
+  .who-said small { display: block; color: var(--ink-2); margin-top: 2px; }
+  .lines { border-left: 4px solid var(--line); padding-left: 12px; margin-bottom: 14px; }
+  .lines li { display: grid; grid-template-columns: 46px 1fr; padding: 3px 0; }
+  .lines span { color: var(--ink-2); font-size: 14px; }
+  .case h3:not(:first-child) { margin-top: 16px; }
+  .bullets li { padding-left: 18px; position: relative; margin-bottom: 4px; }
+  .bullets li::before { content: "–"; position: absolute; left: 0; color: var(--ink-2); }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--act); padding: 3px 0; }
+  details > :not(summary) { margin-top: 6px; }
+  .log li { display: grid; grid-template-columns: 56px 130px 1fr; gap: 12px; padding: 4px 0; font-size: 16px; }
+  .log time { color: var(--ink-2); }
+  .log b.new { grid-column: 1 / -1; padding-top: 8px; }
+
+  .start { display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px 56px; padding-top: 34px; padding-bottom: 30px; }
+  .start h1 { font-size: clamp(28px, 3.2vw, 42px); line-height: 1.12; letter-spacing: -.015em; font-weight: 750; text-wrap: balance; margin-bottom: 22px; }
+  .choice { display: flex; gap: 8px; border: 0; padding: 0; margin: 0 0 16px; flex-wrap: wrap; }
+  .choice input { position: absolute; opacity: 0; }
+  .choice span { display: block; padding: 8px 16px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--line); background: var(--surface); cursor: pointer; }
+  .choice input:checked + span { box-shadow: inset 0 0 0 2px var(--act); color: var(--act); font-weight: 700; }
+  .choice input:focus-visible + span { outline: 3px solid var(--act); outline-offset: 2px; }
+  .field { display: block; font-weight: 700; margin: 0 0 6px; }
+  select, textarea { width: 100%; background: var(--surface); border: 1.5px solid var(--ink-2); border-radius: 6px; padding: 11px 12px; margin-bottom: 18px; }
+  textarea { min-height: 168px; font: 14px/1.45 ui-monospace, "Cascadia Mono", "Noto Sans Mono", Consolas, monospace; resize: vertical; }
+  .alert { background: var(--attack-soft); color: var(--attack); border-radius: 6px; padding: 12px 16px; margin-bottom: 18px; }
+  .agents li { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .extra { padding-bottom: 40px; }
+  .list { width: 100%; border-collapse: collapse; }
+  .list th, .list td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 16px; }
+
+  @media (max-width: 900px) {
+    .wrap { padding-left: 18px; padding-right: 18px; }
+    .cols, .start, .case { grid-template-columns: minmax(0, 1fr); }
+    .facts, .facts.three { grid-template-columns: 1fr 1fr; }
+    .facts .wide { grid-column: 1 / -1; }
+    .strip { position: static; }
+    .story .step { grid-template-columns: 58px 1fr auto; }
+    .story .step span { grid-column: 2; grid-row: 2; }
+    .story .step .link { grid-column: 3; grid-row: 1; }
+    /* Each suspect becomes a block; the column names move into the cells. */
+    .board thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .board, .board tbody, .board tr, .board th, .board td { display: block; height: auto; }
+    .board tr { border-bottom: 2px solid var(--line); padding: 8px 0; }
+    .board th, .board td { border: 0; padding: 4px 14px; }
+    .board td[data-agent] { display: grid; grid-template-columns: 116px 1fr; gap: 10px; align-items: center; }
+    .board td[data-agent]::before { content: attr(data-agent); color: var(--ink-2); font-size: 15px; }
+    .cell.on { margin-left: 0; }
+    .board .group .detail > td, .board .detail > td { padding: 12px 14px; }
   }
-  .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace; }
-  a { color: var(--accent-ink); }
-
-  .page { max-width: 1040px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 22px; }
-
-  /* topbar */
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 10px 10px 0 0; border-bottom: none; }
-  .topbar-left { display: flex; align-items: center; gap: 10px; }
-  .dots { display: flex; gap: 6px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-2); }
-  .dot.r { background: var(--critical); opacity: .55; } .dot.y { background: var(--warning); opacity: .55; } .dot.g { background: var(--good); opacity: .55; }
-  .path { font-size: 12.5px; color: var(--ink-3); }
-  .path b { color: var(--ink-2); font-weight: 600; }
-  .live-status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-3); }
-  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
-  .live-dot.ok { background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
-  .live-dot.bad { background: var(--critical); box-shadow: 0 0 0 3px var(--critical-soft); }
-
-  .hero { background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 14px 14px;
-    padding: 26px 30px 28px; box-shadow: var(--shadow); }
-  .eyebrow { text-transform: uppercase; letter-spacing: .09em; font-size: 11.5px; font-weight: 700; color: var(--accent-ink);
-    display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
-  .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .hero h1 { font-size: clamp(21px, 3vw, 27px); line-height: 1.2; letter-spacing: -.01em; margin: 0 0 8px; text-wrap: balance; }
-  .hero p { margin: 0; max-width: 62ch; color: var(--ink-2); font-size: 14.5px; }
-
-  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px 26px 26px; }
-  .panel h2 { font-size: 17.5px; letter-spacing: -.01em; margin: 0 0 4px; }
-  .panel .panel-desc { color: var(--ink-2); font-size: 13.5px; margin: 0 0 18px; max-width: 62ch; }
-  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
-
-  .grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-
-  /* form controls */
-  .tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 9px; padding: 3px; margin-bottom: 16px; }
-  .tab-btn { border: none; background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600; padding: 6px 13px; border-radius: 7px; cursor: pointer; }
-  .tab-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-  .tab-btn:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  select, textarea {
-    width: 100%; font-family: inherit; font-size: 13.5px; color: var(--ink);
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px;
+  @media (max-width: 520px) {
+    .facts, .facts.three { grid-template-columns: 1fr; }
+    .who-said > div, .agents li { grid-template-columns: 1fr; gap: 0; }
+    .log li { grid-template-columns: 52px 1fr; }
+    .log li span { grid-column: 1 / -1; }
   }
-  textarea { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12.5px; min-height: 130px; resize: vertical; }
-  label.field-label { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); margin-bottom: 7px; }
-
-  .btn { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; padding: 9px 18px;
-    border-radius: 8px; border: 1px solid transparent; cursor: pointer; background: var(--accent); color: #fff; }
-  .btn:hover { filter: brightness(1.06); }
-  .btn:disabled { opacity: .55; cursor: not-allowed; }
-  .btn.ghost { background: transparent; border-color: var(--border); color: var(--ink-2); }
-  .btn-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-
-  .spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .7s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
-
-  .alert { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; padding: 11px 14px; border-radius: 9px; margin-top: 14px; }
-  .alert.error { background: var(--critical-soft); color: var(--ink); border: 1px solid var(--critical-soft); }
-  .alert.error b { color: var(--critical); }
-  .hint { font-size: 12px; color: var(--ink-3); margin-top: 10px; }
-
-  .empty-state { padding: 30px 10px; text-align: center; color: var(--ink-3); font-size: 13.5px; }
-
-  /* result cards */
-  .result-card { border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; }
-  .result-card:last-child { margin-bottom: 0; }
-  .result-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-  .result-ip { font-size: 14px; font-weight: 700; }
-  .verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; }
-  .verdict::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
-  .verdict.benign { color: var(--good); background: var(--good-soft); } .verdict.benign::before { background: var(--good); }
-  .verdict.suspicious { color: var(--warning); background: var(--warning-soft); } .verdict.suspicious::before { background: var(--warning); }
-  .verdict.malicious { color: var(--critical); background: var(--critical-soft); } .verdict.malicious::before { background: var(--critical); }
-
-  .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 18px; margin-bottom: 8px; }
-  .kv-grid .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 700; margin-bottom: 2px; }
-  .kv-grid .v { font-size: 13px; font-variant-numeric: tabular-nums; }
-  .reason { font-size: 12.5px; color: var(--ink-2); margin: 8px 0 0; }
-
-  .mitre-box { margin-top: 14px; padding: 13px 15px; border-radius: 10px; background: var(--warning-soft); }
-  .mitre-box .mitre-id { font-weight: 700; font-size: 13px; }
-  .mitre-box p { margin: 6px 0 0; font-size: 13px; color: var(--ink-2); }
-  .mitre-box .impact-row { display: flex; gap: 18px; margin-top: 8px; flex-wrap: wrap; font-size: 12.5px; }
-
-  .mitigation-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
-  .mit-col-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; margin-bottom: 6px; }
-  .mit-col.immediate .mit-col-title { color: var(--critical); }
-  .mit-col.short .mit-col-title { color: var(--warning); }
-  .mit-col.long .mit-col-title { color: var(--accent-ink); }
-  .mit-col ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--ink-2); }
-  .mit-col li { margin-bottom: 4px; }
-  .commands { margin-top: 10px; background: var(--surface-2); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow-x: auto; }
-  .commands div { white-space: pre; margin-bottom: 4px; }
-  .commands div:last-child { margin-bottom: 0; }
-
-  /* kb + tables */
-  .bar-block { margin-bottom: 18px; } .bar-block:last-child { margin-bottom: 0; }
-  .bar-block-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--ink-3); margin-bottom: 9px; }
-  .bar-row { display: grid; grid-template-columns: 130px 1fr 24px; align-items: center; gap: 10px; margin-bottom: 7px; }
-  .bar-row:last-child { margin-bottom: 0; }
-  .bar-row .bar-label { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bar-row .dot2 { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-  .live-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 8px; }
-  .live-log { max-height: 340px; overflow-y: auto; margin-top: 12px; font-size: 13px; }
-  .live-suspect { margin: 12px 0 4px; font-weight: 700; }
-  .live-suspect:first-child { margin-top: 0; }
-  .live-step { display: grid; grid-template-columns: 132px 1fr; gap: 10px; padding: 3px 0; color: var(--ink-2); }
-  .live-step b { color: var(--ink); }
-  .live-step:last-child { color: var(--ink); }
-  .bar-track { background: var(--surface-2); border-radius: 5px; height: 9px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 5px; transition: width .3s ease; }
-  .bar-row .bar-count { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-
-  .table-scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 700; padding: 0 10px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--border-2); vertical-align: top; }
-  tr:last-child td { border-bottom: none; }
-  td.num { font-variant-numeric: tabular-nums; }
-  .sev-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; text-transform: capitalize; }
-  .sev-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
-  .sev-chip.critical::before { background: var(--critical); } .sev-chip.critical { color: var(--critical); }
-  .sev-chip.high::before { background: var(--serious); } .sev-chip.high { color: var(--serious); }
-  .sev-chip.medium::before { background: var(--warning); } .sev-chip.medium { color: var(--warning); }
-  .sev-chip.low::before { background: var(--good); } .sev-chip.low { color: var(--good); }
-
-  footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 4px 6px; color: var(--ink-3); font-size: 12px; }
-  .stack-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .stack-chip { font-size: 11px; padding: 4px 9px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border-2); color: var(--ink-2); }
-
-  @media (max-width: 760px) {
-    .grid-2col { grid-template-columns: 1fr; }
-    .mitigation-cols { grid-template-columns: 1fr; }
-  }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>
 </head>
 <body>
-<div class="page">
+<header class="top"><div class="wrap">
+  <b>Agentic SOC</b><span class="quiet" id="source"></span><span class="grow"></span>
+  <span id="count"></span>
+  <button class="btn plain" data-act="stop" id="stopBtn" type="button" hidden>Durdur</button>
+  <button class="btn" data-act="new" id="newBtn" type="button" hidden>Yeni analiz</button>
+  <span class="model" id="model">Model aranıyor</span>
+</div></header>
 
-  <div class="topbar">
-    <div class="topbar-left">
-      <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
-      <div class="path mono">agentic-soc <b>/</b> dashboard</div>
-    </div>
-    <div class="live-status" id="liveStatus"><span class="live-dot" id="liveDot"></span><span id="liveText">bağlanıyor…</span></div>
+<main id="startView">
+  <div class="wrap start">
+    <form id="form">
+      <h1>Bir log seç, agent'lar içinde saldırı arasın</h1>
+      <div id="formError" role="alert"></div>
+      <fieldset class="choice"><legend hidden>Log kaynağı</legend>
+        <label><input type="radio" name="from" value="file" checked><span>Hazır log</span></label>
+        <label><input type="radio" name="from" value="paste"><span>Log yapıştır</span></label>
+      </fieldset>
+      <div id="fromFile">
+        <label class="field" for="logFile">Log dosyası</label>
+        <select id="logFile"></select>
+      </div>
+      <div id="fromPaste" hidden>
+        <label class="field" for="logText">Log satırları</label>
+        <textarea id="logText" spellcheck="false" placeholder="Dec 14 02:24:10 web01 sshd[2716]: Failed password for deploy from 203.0.113.50 port 58024 ssh2"></textarea>
+        <label class="field" for="logType">Log türü</label>
+        <select id="logType">
+          <option value="auto">Kendisi anlasın</option>
+          <option value="ssh">Uzaktan giriş (SSH)</option>
+          <option value="web">Web sitesi erişim logu</option>
+          <option value="sudo">Yetkili komutlar (sudo, su)</option>
+          <option value="firewall">Güvenlik duvarı (UFW, iptables)</option>
+        </select>
+      </div>
+      <button class="btn big" type="submit">Analizi başlat</button>
+    </form>
+    <section>
+      <h2>Kim ne yapıyor?</h2>
+      <ol class="agents">
+        <li><b>Triage</b><span>Kurallarla bakar, zararsız olanları eler.</span></li>
+        <li><b>Investigator</b><span>Kalanların geçmişini logda araştırır, kanıt satırlarını gösterir.</span></li>
+        <li><b>Verifier</b><span>Masum bir açıklama arar. Emin olamazsa kararı insana bırakır.</span></li>
+        <li><b>Reporter</b><span>Ne olduğunu ve ne yapılması gerektiğini yazar.</span></li>
+        <li><b>Correlator</b><span>Aynı saldırgana ait kayıtları tek bir hikâyede birleştirir.</span></li>
+      </ol>
+    </section>
   </div>
-
-  <div class="hero">
-    <p class="eyebrow">Agentic SOC · Local Dashboard</p>
-    <h1>SSH, web, sudo ve firewall loglarını analiz et.</h1>
-    <p>Bir log dosyası seç veya log satırı yapıştır; triage → araştırma → doğrulama → rapor zincirini canlı çalıştır.</p>
+  <div class="wrap extra">
+    <details id="recent" hidden><summary>Bu oturumda verilen kararlar</summary><div id="recentBody"></div></details>
+    <details id="kb"><summary id="kbTitle">Bilgi tabanı</summary><div id="kbBody"></div></details>
   </div>
-
-  <div class="panel">
-    <div class="panel-head"><h2>Analiz Çalıştır</h2></div>
-    <p class="panel-desc">Şüpheli/kötü niyetli olaylar için yerel LLM çağrılır (birkaç saniye sürebilir).</p>
-
-    <div class="tabs" role="tablist">
-      <button class="tab-btn active mono" data-tab="file" type="button">dosya seç</button>
-      <button class="tab-btn mono" data-tab="paste" type="button">log yapıştır</button>
-    </div>
-
-    <div id="tab-file">
-      <label class="field-label" for="logFileSelect">Örnek log dosyası</label>
-      <select id="logFileSelect"></select>
-    </div>
-
-    <div id="tab-paste" style="display:none;">
-      <label class="field-label" for="pasteLogType">Log türü</label>
-      <select id="pasteLogType" style="margin-bottom:12px;">
-        <option value="auto">Otomatik algıla</option>
-        <option value="ssh">SSH</option>
-        <option value="web">Web access log</option>
-        <option value="sudo">sudo / su</option>
-        <option value="firewall">Firewall (UFW, iptables)</option>
-      </select>
-      <label class="field-label" for="logTextArea">Ham log satırları</label>
-      <textarea id="logTextArea" placeholder="Failed password for root from 203.0.113.7 port 51234 ssh2&#10;..."></textarea>
-    </div>
-
-    <div class="btn-row">
-      <button class="btn" id="runBtn" type="button"><span id="runBtnLabel">Analizi Çalıştır</span></button>
-      <span class="hint" id="runHint"></span>
-    </div>
-    <div id="errorBox"></div>
-  </div>
-
-  <div class="panel" id="livePanel" style="display:none;">
-    <div class="panel-head"><h2>Agent'lar</h2></div>
-    <div class="live-head"><span id="liveNow"></span><span class="mono" id="liveCount"></span></div>
-    <div class="bar-track"><div class="bar-fill" id="liveBar" style="width:0;background:var(--accent)"></div></div>
-    <div class="live-log" id="liveLog" role="log"></div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-head"><h2>Sonuçlar</h2></div>
-    <div id="results"><div class="empty-state">Henüz analiz çalıştırılmadı.</div></div>
-  </div>
-
-  <div class="grid-2col">
-    <div class="panel">
-      <div class="panel-head"><h2>Bilgi Tabanı</h2><span class="hint mono" id="kbTotal"></span></div>
-      <div id="kbBars"></div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h2>Son Aktivite</h2><button class="btn ghost" id="refreshRecentBtn" type="button" style="padding:5px 11px;font-size:11.5px;">Yenile</button></div>
-      <p class="panel-desc" style="margin-bottom:10px;">Bu oturuma özel — sunucu yeniden başlayınca sıfırlanır.</p>
-      <div class="table-scroll"><table id="recentTable"><thead><tr><th>Şüpheli</th><th>Servis</th><th>Başarısız</th><th>Seviye</th></tr></thead><tbody></tbody></table></div>
-      <div id="recentEmpty" class="empty-state" style="display:none;">Kayıt yok.</div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-head"><h2>Bilgi Tabanı Vakaları</h2></div>
-    <div class="table-scroll">
-      <table id="kbTable">
-        <thead><tr><th>Başlık</th><th>MITRE</th><th>Tür</th><th>Ciddiyet</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </div>
-
-  <footer>
-    <div class="stack-chips">
-      <span class="stack-chip mono">FastAPI</span>
-      <span class="stack-chip mono">LangGraph</span>
-      <span class="stack-chip mono">Ollama</span>
-      <span class="stack-chip mono">ChromaDB</span>
-    </div>
-    <div>127.0.0.1:8000</div>
-  </footer>
-
-</div>
+</main>
+<main id="runView" hidden></main>
+<p id="spoken" role="status"></p>
 
 <script>
+/* Everything from the log is written by a possible attacker: it reaches the page only through esc() or name(). */
 function esc(s) {
   if (s === null || s === undefined) return '';
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+/* A name from the log. <bdi> keeps right-to-left characters in it from reordering the sentence. */
+const name = s => `<bdi>${esc(cut(String(s ?? 'bilinmeyen'), 48))}</bdi>`;
+const $ = id => document.getElementById(id);
 
-const severityToChipClass = { critical: 'critical', high: 'high', medium: 'medium', low: 'low' };
-const threatVerdictClass = { benign: 'benign', suspicious: 'suspicious', malicious: 'malicious' };
+/* ---------- Plain Turkish for the values of the API ---------- */
 
-async function api(path, options) {
-  const res = await fetch(path, options);
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    const detail = (body && body.detail) ? body.detail : `HTTP ${res.status}`;
-    throw new Error(detail);
-  }
-  return body;
-}
+const SERVICE = { ssh: 'uzaktan giriş (SSH)', web: 'web sitesi', sudo: 'yetkili komut (sudo)', firewall: 'güvenlik duvarı' };
+const LEVEL = { malicious: 'yüksek', suspicious: 'orta', benign: 'düşük' };
+const DECISION = { attack: ['■', 'Saldırı'], review: ['▲', 'İnsan incelesin'], safe: ['●', 'Zararsız'] };
 
-async function loadStatus() {
-  const dot = document.getElementById('liveDot');
-  const text = document.getElementById('liveText');
-  try {
-    const s = await api('/api/status');
-    dot.className = 'live-dot ' + (s.ollama_connected ? 'ok' : 'bad');
-    text.textContent = `${s.ollama_connected ? 'Ollama bağlı' : 'Ollama bağlı değil'} · ${esc(s.ollama_model)} · KB: ${s.kb_case_count} vaka`;
-  } catch (e) {
-    dot.className = 'live-dot bad';
-    text.textContent = 'durum alınamadı';
-  }
-}
-
-async function loadSamples() {
-  const select = document.getElementById('logFileSelect');
-  try {
-    const files = await api('/api/logs/samples');
-    select.innerHTML = files.length
-      ? files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')
-      : '<option value="">(örnek log bulunamadı)</option>';
-  } catch (e) {
-    select.innerHTML = '<option value="">(yüklenemedi)</option>';
-  }
-}
-
-function severityChipClass(sev) { return severityToChipClass[sev] || 'medium'; }
-
-function renderKBBars(stats) {
-  document.getElementById('kbTotal').textContent = `${stats.total} vaka`;
-  const order = ['critical', 'high', 'medium', 'low'];
-  const colorVar = { critical: '--critical', high: '--serious', medium: '--warning', low: '--good' };
-  const bySev = stats.by_severity || {};
-  const maxSev = Math.max(1, ...Object.values(bySev));
-  let sevHtml = '<div class="bar-block"><div class="bar-block-title">Ciddiyete göre</div>';
-  for (const level of order) {
-    const count = bySev[level] || 0;
-    if (!count) continue;
-    const pct = Math.round((count / maxSev) * 100);
-    sevHtml += `<div class="bar-row">
-      <span class="bar-label"><span class="dot2" style="background:var(${colorVar[level]})"></span>${esc(level[0].toUpperCase()+level.slice(1))}</span>
-      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:var(${colorVar[level]})"></div></div>
-      <span class="bar-count mono">${count}</span>
-    </div>`;
-  }
-  sevHtml += '</div>';
-
-  const byType = stats.by_attack_type || {};
-  const maxType = Math.max(1, ...Object.values(byType));
-  let typeHtml = '<div class="bar-block"><div class="bar-block-title">Saldırı türüne göre</div>';
-  for (const [type, count] of Object.entries(byType)) {
-    const pct = Math.round((count / maxType) * 100);
-    const label = type.replace(/_/g, ' ');
-    typeHtml += `<div class="bar-row">
-      <span class="bar-label"><span class="dot2" style="background:var(--accent)"></span>${esc(label)}</span>
-      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:var(--accent)"></div></div>
-      <span class="bar-count mono">${count}</span>
-    </div>`;
-  }
-  typeHtml += '</div>';
-
-  document.getElementById('kbBars').innerHTML = (stats.total ? sevHtml + typeHtml : '<div class="empty-state">Bilgi tabanı boş.</div>');
-}
-
-async function loadKB() {
-  try {
-    const [stats, cases] = await Promise.all([api('/api/kb/stats'), api('/api/kb/cases')]);
-    renderKBBars(stats);
-    const tbody = document.querySelector('#kbTable tbody');
-    tbody.innerHTML = cases.map(c => `<tr>
-      <td>${esc(c.title)}</td>
-      <td class="mono">${esc(c.mitre_technique_id)}</td>
-      <td>${esc(c.attack_type.replace(/_/g, ' '))}</td>
-      <td><span class="sev-chip ${severityChipClass(c.severity)}">${esc(c.severity)}</span></td>
-    </tr>`).join('') || '<tr><td colspan="4" style="color:var(--ink-3);">Bilgi tabanı boş.</td></tr>';
-  } catch (e) {
-    document.getElementById('kbBars').innerHTML = `<div class="empty-state">KB yüklenemedi: ${esc(e.message)}</div>`;
-  }
-}
-
-async function loadRecent() {
-  try {
-    const events = await api('/api/events/recent');
-    const tbody = document.querySelector('#recentTable tbody');
-    const empty = document.getElementById('recentEmpty');
-    if (!events.length) {
-      tbody.innerHTML = '';
-      empty.style.display = 'block';
-      return;
-    }
-    empty.style.display = 'none';
-    tbody.innerHTML = events.map(ev => `<tr>
-      <td class="mono">${esc(ev.suspect)}</td>
-      <td>${esc(ev.target_service || '—')}</td>
-      <td class="num mono">${ev.failed_attempts}</td>
-      <td><span lang="en" class="verdict ${threatVerdictClass[ev.threat_level] || ''}">${esc(ev.threat_level || '—')}</span></td>
-    </tr>`).join('');
-  } catch (e) { /* sessizce geç */ }
-}
-
-function renderIncident(inc) {
-  const steps = inc.steps.map(s => `<tr>
-    <td class="mono">${esc(s.timestamp ? s.timestamp.replace('T', ' ') : '—')}</td>
-    <td><b>${esc(s.phase)}</b></td><td>${esc(s.text)}</td>
-    <td class="mono">${esc(s.technique)}</td><td class="mono">${esc(s.line_no)}</td></tr>`).join('');
-  return `<div class="result-card" style="border-color:var(--critical);">
-    <div class="result-head">
-      <span class="result-ip mono">🔗 Birleşik saldırı: ${esc(inc.source_ips.join(' veya '))}${inc.accounts.length ? ' → ' + esc(inc.accounts.join(', ')) : ''}</span>
-      <span class="verdict malicious">${inc.steps.length} adım</span>
-    </div>
-    <p class="reason">${esc(inc.summary)}</p>
-    <div class="table-scroll" style="margin-top:12px;"><table>
-      <thead><tr><th>Zaman</th><th>Aşama</th><th>Ne oldu</th><th>MITRE</th><th>Satır</th></tr></thead>
-      <tbody>${steps}</tbody></table></div>
-    ${inc.unclear_alone.length ? `<p class="reason">Tek başına kesin olmayan, zincirle anlam kazanan: ${esc(inc.unclear_alone.join(', '))}</p>` : ''}
-    ${inc.other_logins.length ? `<p class="reason">Aynı hesapta o sırada açık olan başka oturumlar: ${esc(inc.other_logins.join(', '))}</p>` : ''}
-    <div class="mit-col immediate" style="margin-top:12px;"><div class="mit-col-title">Önce yapılacaklar</div>
-      <ul>${inc.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>
-  </div>`;
-}
-
-function renderResults({ incidents, events }) {
-  const box = document.getElementById('results');
-  if (!events.length) {
-    box.innerHTML = '<div class="empty-state">İlk vaka bitince burada görünecek.</div>';
-    return;
-  }
-  box.innerHTML = incidents.map(renderIncident).join('') + events.map(ev => {
-    const verdict = ev.threat_level || 'benign';
-    let investigation = '';
-    if (ev.investigation) {
-      const inv = ev.investigation;
-      investigation = `<div class="mitre-box" style="background:var(--accent-soft);">
-        <div class="mitre-id">Araştırma: ${esc(inv.verdict)} / ${esc(inv.attack_type)} / ${esc(inv.outcome)}</div>
-        <p>${esc(inv.summary)}</p>
-        <div class="commands mono">${inv.evidence.map(e => `<div>${esc(e.line_no)}: ${esc(e.raw)}</div>`).join('')}</div>
-        <p class="mono">${inv.steps.map(esc).join(' → ')}</p>
-      </div>`;
-    }
-    let verification = '';
-    if (ev.verification) {
-      const ok = ev.verification.status === 'confirmed';
-      verification = `<div class="mitre-box" style="background:var(${ok ? '--critical-soft' : '--warning-soft'});">
-        <div class="mitre-id">${ok ? 'Doğrulandı' : '⚠ İnsan incelemesi gerekli'}</div>
-        <p>${esc(ev.verification.reason)}</p>
-      </div>`;
-    }
-    let mitre = '';
-    if (ev.mitre_technique_id) {
-      mitre = `<div class="mitre-box">
-        <div class="mitre-id">${esc(ev.mitre_technique_id)} — ${esc(ev.mitre_technique_name)}</div>
-        <p>${esc(ev.attack_description)}</p>
-        <div class="impact-row">
-          <div><b>Niyet:</b> ${esc(ev.attacker_intent)}</div>
-          <div><b>Etki:</b> ${esc(ev.potential_impact)}</div>
-        </div>
-        ${ev.timeline.length ? `<p><b>Zaman çizelgesi:</b><br>${ev.timeline.map(esc).join('<br>')}</p>` : ''}
-        ${ev.similar_cases.length ? `<p><b>Benzer geçmiş vakalar:</b><br>${ev.similar_cases.map(esc).join('<br>')}</p>` : ''}
-      </div>`;
-    }
-    let mitigation = '';
-    if (ev.immediate_actions && ev.immediate_actions.length) {
-      const col = (title, cls, items) => `<div class="mit-col ${cls}"><div class="mit-col-title">${title}</div><ul>${items.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`;
-      mitigation = `<div class="mitigation-cols">
-        ${col('Acil', 'immediate', ev.immediate_actions)}
-        ${col('Kısa Vadeli', 'short', ev.short_term_actions)}
-        ${ev.long_term_actions.length ? col('Uzun Vadeli', 'long', ev.long_term_actions) : ''}
-      </div>`;
-      if (ev.example_commands && ev.example_commands.length) {
-        mitigation += `<div class="commands mono">${ev.example_commands.map(c => `<div>$ ${esc(c)}</div>`).join('')}</div>`;
-      }
-    }
-    return `<div class="result-card">
-      <div class="result-head">
-        <span class="result-ip mono">${esc(ev.suspect)}</span>
-        <span lang="en" class="verdict ${threatVerdictClass[verdict] || ''}">${esc(verdict)}</span>
-      </div>
-      <div class="kv-grid">
-        <div><div class="k">Servis</div><div class="v">${esc(ev.target_service || '—')}</div></div>
-        <div><div class="k">Güven</div><div class="v">%${Math.round((ev.confidence || 0) * 100)}</div></div>
-        <div><div class="k">Başarısız/Engellenen</div><div class="v">${ev.failed_attempts}</div></div>
-        <div><div class="k">Başarılı</div><div class="v">${ev.successful_attempts}</div></div>
-        <div><div class="k">Göstergeler</div><div class="v">${esc((ev.indicators || []).slice(0,5).join(', ') || '—')}</div></div>
-      </div>
-      <p class="reason">${esc(ev.triage_reason)}</p>
-      ${investigation}
-      ${verification}
-      ${mitre}
-      ${mitigation}
-    </div>`;
-  }).join('');
-}
-
-function setSource(tab) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  document.getElementById('tab-file').style.display = tab === 'file' ? 'block' : 'none';
-  document.getElementById('tab-paste').style.display = tab === 'paste' ? 'block' : 'none';
-}
-
-const agentIcons = {
-  'Triage': '🚦', 'Investigator': '🕵️', 'Verifier': '⚖️', 'Knowledge base': '📚', 'Reporter': '📄', 'Correlator': '🔗',
+const ATTACK = {
+  brute_force: ['Şifre deneme', 'Çok sayıda şifre deneyerek bir hesaba girmeye çalışmak.'],
+  credential_stuffing: ['Sızmış şifre deneme', 'Başka yerden sızmış kullanıcı adı ve şifrelerle girmeye çalışmak.'],
+  sql_injection: ['Veritabanına sızma', 'SQL injection: web isteğinin içine veritabanı komutu gizlemek.'],
+  xss: ['Sayfaya kod gizleme', 'XSS: ziyaretçilerin tarayıcısında çalışacak kodu sayfaya yerleştirmek.'],
+  other_attack: ['Başka bir saldırı', 'Bilinen türlerden birine tam uymayan bir saldırı.'],
+  privilege_escalation: ['Yetki ele geçirme', 'Sıradan bir hesaptan tam yetkiye (root) geçmek veya bu yetkiyi kötüye kullanmak.'],
+  port_scan: ['Açık kapı arama', 'Port taraması: girilebilecek açık bir servis bulmak için sunucuyu yoklamak.'],
 };
-const threatOrder = { malicious: 0, suspicious: 1, benign: 2 };
 
-/* Shows the steps of the agents while they work. */
-const live = {
-  start() {
-    document.getElementById('livePanel').style.display = 'block';
-    document.getElementById('liveLog').innerHTML = '';
-    document.getElementById('liveCount').textContent = '';
-    this.progress('Log okunuyor…', 0);
-  },
-  progress(text, percent) {
-    document.getElementById('liveNow').textContent = text;
-    document.getElementById('liveBar').style.width = `${percent}%`;
-  },
-  append(html) {
-    const log = document.getElementById('liveLog');
-    // Follow the newest line, unless the user has scrolled up to read.
-    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
-    log.insertAdjacentHTML('beforeend', html);
-    if (atEnd) log.scrollTop = log.scrollHeight;
-  },
-  suspect({ suspect, service, number, total }) {
-    this.progress(`${suspect} inceleniyor`, 100 * (number - 1) / total);
-    document.getElementById('liveCount').textContent = `${number} / ${total}`;
-    this.append(`<div class="live-suspect mono">${esc(suspect)} · ${esc(service)}</div>`);
-  },
+/* sudo signature -> [text of the playbook, title, why it matters, noun]. An unknown one is shown as it comes. */
+const COMMAND = {
+  shadow_access: ['parola özetlerine erişti', 'Şifre kayıtlarına erişti', 'gizli şifreler burada durur', 'şifre kayıtlarına erişim'],
+  account_change: ['hesap ekledi veya yetkilendirdi', 'Hesap ekledi veya yetki verdi', 'sonra yeniden girmeye yarar', 'hesap ekleme veya yetki verme'],
+  security_service_off: ['güvenlik servisini durdurdu', 'Güvenlik servisini durdurdu', 'koruma veya kayıt kapanır', 'güvenlik servisini durdurma'],
+  log_tampering: ['güvenlik loglarını sildi', 'Güvenlik loglarını sildi', 'izini kapatmaya yarar', 'güvenlik loglarını silme'],
+  reverse_shell: ['dışarıya kabuk bağlantısı açtı', 'Dışarıya kontrol bağlantısı açtı', 'sunucuyu uzaktan yönetmeye yarar', 'dışarıya kontrol bağlantısı açma'],
+  shell_escape: ['sudo ile root kabuğu açtı', 'Tam yetkili komut satırı açtı', 'artık her komutu çalıştırabilir', 'tam yetkili komut satırı açma'],
+  setuid_bit: ['dosyaya setuid izni verdi', 'Bir programa kalıcı tam yetki verdi', 'setuid: açan herkes root olur', 'programa kalıcı tam yetki verme'],
+  sudoers_change: ['sudo yetkilerine erişti', 'Yetki kurallarına erişti', 'kimin root olacağı burada yazar', 'yetki kurallarına erişim'],
+  ssh_key_change: ['SSH anahtar dosyasına erişti', 'Giriş anahtarlarına erişti', 'şifresiz giriş buradan ayarlanır', 'giriş anahtarlarına erişim'],
+  remote_script: ['internetten betik indirip çalıştırdı', 'İnternetten program çalıştırdı', 'saldırı aracı olabilir', 'internetten program çalıştırma'],
+};
+const WEB_SIGN = {
+  union_select: 'başka tablodan veri çekme', boolean_tautology: 'her zaman doğru koşul', sql_comment_terminator: 'sorguyu yarıda kesme',
+  stacked_query: 'ek veritabanı komutu', sleep_benchmark: 'sunucuyu bekletme', information_schema: 'tablo listesini okuma',
+  quote_injection: 'tırnakla sorgudan çıkma', script_tag: 'script etiketi', event_handler: 'tarayıcı olayına gizli kod',
+  javascript_uri: 'adrese gizli kod', html_vector_tag: 'kod taşıyan sayfa etiketi', document_cookie: 'çerez okuma', alert_call: 'deneme penceresi açma',
+};
+const WORDS = {
+  ...Object.fromEntries(Object.entries(COMMAND).map(([k, v]) => [k, v[3]])), ...WEB_SIGN,
+  'brute-force': 'şifre deneme', 'SQLi/XSS payload\'ı': 'saldırı kodu', 'SQLi/XSS': 'saldırı', 'sqli: ': '', 'xss: ': '',
+};
+const WORD = new RegExp(Object.keys(WORDS).sort((a, b) => b.length - a.length).map(w => w.replace(/[/]/g, '\\/')).join('|'), 'g');
+/* A Turkish sentence of an agent, with the internal names in it replaced. Not escaped yet. */
+const plain = s => String(s ?? '').replace(WORD, w => WORDS[w]);
+const upper = s => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
+
+const isInternal = ip => /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|f[cd][0-9a-f]{2}:|fe80:|::1$)/i.test(ip);
+const noun = (service) => service === 'sudo' ? 'hesabı' : 'adresi';
+
+const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const clock = t => t ? t.slice(11, 16) : '';
+const day = t => `${+t.slice(8, 10)} ${MONTHS[+t.slice(5, 7) - 1]}`;
+function duration(from, to) {
+  const s = Math.round((new Date(to) - new Date(from)) / 1000);
+  if (s < 60) return `${s} saniye`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} dakika`;
+  if (m < 1440) return `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dakika` : ''}`;
+  return `${Math.round(m / 1440)} gün`;
+}
+function span(from, to) {
+  if (!from) return ['Bilinmiyor', 'bu satırlarda saat yok'];
+  if (from === to) return ['Tek an', `${day(from)}, ${clock(from)}`];
+  const same = day(from) === day(to);
+  if (same && clock(from) === clock(to)) return [duration(from, to), `${day(from)}, ${clock(from)}`];
+  return [duration(from, to), same ? `${day(from)}, ${clock(from)} ile ${clock(to)}` : `${day(from)} ${clock(from)} ile ${day(to)} ${clock(to)}`];
+}
+
+/* ---------- State of the page ---------- */
+
+const AGENTS = ['Triage', 'Investigator', 'Verifier', 'Reporter'];
+const S = {};
+function reset(source) {
+  Object.assign(S, {
+    phase: 'live', source, rows: [], current: -1, incidents: [], correlator: '', headline: 'Log okunuyor', error: '',
+    log: [], open: new Set(), started: Date.now(), ended: 0, picked: 0, follow: true, abort: new AbortController(),
+  });
+}
+
+/* One decision per case. The Verifier has the last word, unless the Correlator tied the case to a known attacker. */
+const ownDecision = c => c.threat_level === 'benign' ? 'safe' : c.verification?.status === 'confirmed' ? 'attack' : 'review';
+const knownSource = inc => inc.source_ips.length === 1;
+function chainOf(c) {
+  return S.incidents.find(inc => knownSource(inc) && (c.target_service === 'sudo'
+    ? inc.accounts.includes(c.suspect)
+    : inc.source_ips[0] === c.suspect && !(c.target_service === 'firewall' && c.threat_level === 'benign')));
+}
+const decide = c => chainOf(c) ? 'attack' : ownDecision(c);
+const tag = d => `<span class="tag ${d}"><span aria-hidden="true">${DECISION[d][0]}</span> ${DECISION[d][1]}</span>`;
+
+/* What a step of an agent means: [text in the table, sentence for the headline, still working?, look of the cell] */
+function read(agent, text, row) {
+  const who = row ? `${row.suspect} ${noun(row.service)}` : '';
+  let m;
+  if (agent === 'Triage') return text.startsWith('benign') ? ['Zararsız, eledi', 'zararsız buldu ve eledi', false, 'out'] : ['Şüpheli buldu', 'şüpheli buldu', false, ''];
+  if (agent === 'Investigator') {
+    if (text.endsWith('araştırmaya başladı')) return ['Araştırıyor…', `${who} için logu araştırıyor`, true];
+    if ((m = text.match(/^(.*) (adresinin|hesabının) zaman çizelgesini okuyor$/s))) return ['Geçmişini okuyor…', `${m[1]} ${m[2]} geçmişini okuyor`, true];
+    if ((m = text.match(/^logda “(.*)” arıyor$/s))) return ['Logda arıyor…', `logda “${cut(m[1], 40)}” arıyor`, true];
+    if (text.startsWith('raporu geçersiz')) return ['Raporunu düzeltiyor…', 'reddedilen raporunu düzeltiyor', true];
+    if ((m = text.match(/^kararını verdi: (\w+)$/)) && ATTACK[m[1]]) return [ATTACK[m[1]][0], `saldırı dedi: ${ATTACK[m[1]][0].toLocaleLowerCase('tr')}`, false, ''];
+    if (text.startsWith('kararını verdi')) return ['Saldırı değil', 'saldırı olmadığını düşünüyor', false, 'unsure'];
+    return ['Tamamlayamadı', 'araştırmayı tamamlayamadı', false, 'fail'];
+  }
+  if (agent === 'Verifier') {
+    if (text.startsWith('masum')) return ['Masum açıklama arıyor…', `${who} için masum bir açıklama arıyor`, true];
+    if (text.startsWith('doğruladı')) return ['Saldırıyı doğruladı', 'saldırıyı doğruladı', false, ''];
+    if (text.startsWith('insan')) return ['Emin değil', 'emin olamadı, kararı insana bıraktı', false, 'unsure'];
+    return ['Tamamlayamadı', 'doğrulamayı tamamlayamadı', false, 'fail'];
+  }
+  if (agent === 'Reporter') return ['Raporu yazıyor…', `${who} için raporu yazıyor`, true];
+  if (agent === 'Correlator' && text.startsWith('vakalar')) return ['', 'aynı saldırgana ait kayıtları arıyor', true];
+  return ['', plain(text), false];
+}
+
+/* ---------- What happened, in the words of the reader ---------- */
+
+const reached = {
+  root: ['Tam yetki (root)', 'sunucuda her şeyi yapabilir'],
+  refused: ['Sunucunun içi', 'tam yetki denemeleri reddedildi'],
+  inside: ['Sunucunun içi', 'sonraki işlemleri logda yok'],
+  unproven: ['Kesin değil', 'sunucu bazı isteklere yanıt verdi'],
+  allowed: ['Kesin değil', 'güvenlik duvarı bazı bağlantılara izin verdi'],
+  door: ['Kapıda kaldı', 'hiçbir denemesi kabul edilmedi'],
+  outside: ['Dışarıda kaldı', 'bütün bağlantıları engellendi'],
+};
+const DEPTH = Object.keys(reached);
+
+const HEADLINE = {
+  root: 'Saldırı var. Saldırgan sunucuya girdi ve tam yetki aldı.',
+  refused: 'Saldırı var. Saldırgan sunucuya girdi ama tam yetki alamadı.',
+  inside: 'Saldırı var. Saldırgan bir hesaba girdi.',
+  unproven: 'Saldırı var. İşe yarayıp yaramadığı logdan anlaşılmıyor.',
+  allowed: 'Saldırı var. Biri sunucuda açık kapı aradı.',
+  door: 'Saldırı var ama içeri girildiğine dair kayıt yok.',
+  outside: 'Saldırı var ama içeri girildiğine dair kayıt yok.',
+};
+
+/* How far a case got on its own. The same limits as in the agents: HTTP 200 or an open port proves nothing. */
+function depthOf(c) {
+  const through = c.successful_attempts > 0;
+  return {
+    ssh: through ? 'inside' : 'door', web: through ? 'unproven' : 'door',
+    sudo: through ? 'root' : 'refused', firewall: through ? 'allowed' : 'outside',
+  }[c.target_service];
+}
+function depthOfChain(inc, cases) {
+  const commands = inc.steps.filter(s => !['T1046', 'T1110.001', 'T1078', 'T1190'].includes(s.technique));
+  if (commands.some(s => !s.text.endsWith('(reddedildi)'))) return 'root';
+  if (commands.length) return 'refused';
+  if (inc.steps.some(s => s.technique === 'T1078')) return 'inside';
+  const depths = cases.filter(c => ownDecision(c) !== 'safe').map(depthOf);
+  return DEPTH.find(d => depths.includes(d)) || 'door';
+}
+
+/* A command that was run with sudo, from its signature or from the text of the playbook. */
+function commandStep(signature, text, event, refused) {
+  const known = COMMAND[signature];
+  return {
+    title: refused ? `${upper(esc(known ? known[3] : text))} denemesi` : esc(known ? known[1] : upper(text)),
+    sub: refused ? 'sistem izin vermedi' : esc(known ? known[2] : ''),
+    line: event.line_no, raw: event.raw, time: event.timestamp,
+  };
+}
+
+function chainStory(inc, cases) {
+  const ssh = cases.find(c => c.target_service === 'ssh');
+  const guessedBefore = s => inc.steps.indexOf(s) > inc.steps.findIndex(x => x.technique === 'T1110.001');
+  return inc.steps.map(s => {
+    const e = s.event, base = { line: s.line_no, raw: e.raw, time: s.timestamp, tech: s.technique, phase: s.phase };
+    if (s.technique === 'T1046') {
+      const fw = cases.find(c => c.target_service === 'firewall');
+      const all = fw && !fw.successful_attempts ? ', hepsi engellendi' : '';
+      return { ...base, title: 'Sunucuda açık kapı aradı', sub: `${fw ? fw.indicators.length : 'birçok'} farklı hedef${all}` };
+    }
+    if (s.technique === 'T1110.001') {
+      const n = (s.text.match(/(\d+) başarısız/) || [])[1];
+      return { ...base, title: `${esc(n || 'Birçok')} kez yanlış şifre denedi`, sub: 'uzaktan giriş (SSH)' };
+    }
+    if (s.technique === 'T1190') {
+      const n = (s.text.match(/(\d+) saldırı/) || [])[1];
+      return { ...base, title: `${esc(n || 'Birçok')} saldırı isteği gönderdi`, sub: 'web sitesine' };
+    }
+    if (s.technique === 'T1078') {
+      if (!knownSource(inc)) return { ...base, title: `${name(e.username)} hesabına giriş yapıldı`, sub: `${name(e.source_ip)} adresinden` };
+      return { ...base, title: `${name(e.username)} hesabıyla girdi`, sub: howIn(e.raw, ssh && guessedBefore(s) ? ssh.failed_attempts : 0, ssh?.last_seen === s.timestamp) };
+    }
+    const refused = s.text.endsWith('(reddedildi)');
+    const text = s.text.replace(/ \(reddedildi\)$/, '').split(': ').slice(1).join(': ') || s.text;
+    const signature = e.signatures.find(x => COMMAND[x]?.[0] === text);
+    return { ...base, ...commandStep(signature, plain(text), e, refused) };
+  });
+}
+/* The number is only right if the login was the last thing that happened. */
+const howIn = (raw, failed, last) => / publickey for /.test(raw) ? 'giriş anahtarıyla'
+  : !failed ? 'doğru şifreyle' : last ? `${failed} yanlış denemeden sonra` : 'yanlış denemelerden sonra';
+
+/* The moments of one case. Its timeline comes as "14.12 02:24:10, satır 17: İlk deneme". */
+function caseStory(c, accused) {
+  const raws = new Map([...c.log_lines, ...(c.investigation?.evidence || [])].map(e => [e.line_no, e]));
+  if (c.target_service === 'sudo') {
+    const seen = new Set(), steps = [];
+    for (const e of c.investigation?.evidence || []) for (const s of e.signatures) {
+      if (!seen.has(s)) { seen.add(s); steps.push(commandStep(s, plain(s), e, e.action !== 'sudo_command')); }
+    }
+    if (steps.length) return steps;
+  }
+  const total = c.failed_attempts + c.successful_attempts, targets = `${c.indicators.length} farklı hedef`;
+  const TEXT = {
+    'İlk deneme': [accused ? 'Şifre denemeye başladı' : 'İlk yanlış şifre', `toplam ${c.failed_attempts} yanlış deneme`],
+    'Kabul edilen ilk giriş': [`${name(c.logins[0])} hesabıyla girdi`, null],
+    'Son kayıt': ['Son denemesi', ''],
+    'İlk şüpheli istek': [accused ? 'Saldırı isteklerine başladı' : 'İlk işaretlenen istek', `toplam ${total} istek`],
+    'HTTP 200 dönen ilk şüpheli istek': ['Sunucu bir isteğe yanıt verdi', 'işe yaradığı kesin değil'],
+    'Son şüpheli istek': ['Son işaretlenen istek', ''],
+    'İlk şüpheli kayıt': ['İlk şüpheli komut', c.failed_attempts ? `toplam ${c.failed_attempts} reddedilen deneme` : ''],
+    'Çalışan ilk şüpheli komut': ['İlk çalışan komut', ''],
+    'Son şüpheli kayıt': ['Son şüpheli komut', ''],
+    'İlk bağlantı denemesi': [accused ? 'Açık kapı aramaya başladı' : 'İlk bağlantı', targets],
+    'İzin verilen ilk bağlantı': ['Bir bağlantıya izin verildi', ''],
+    'Son bağlantı denemesi': ['Son bağlantı', ''],
+  };
+  return c.timeline.map(entry => {
+    const m = entry.match(/^(?:\d\d\.\d\d (\d\d:\d\d):\d\d, )?satır (\d+): (.*)$/);
+    if (!m) return { title: esc(entry), sub: '' };
+    const line = +m[2], raw = raws.get(line)?.raw;
+    let [title, sub] = TEXT[m[3]] || [esc(m[3]), ''];
+    // The first or last line of an SSH case can also be a login.
+    if (c.target_service === 'ssh' && raw && /\bAccepted \S+ for /.test(raw)) {
+      title = TEXT['Kabul edilen ilk giriş'][0];
+      sub = howIn(raw, m[3] === 'İlk deneme' ? 0 : c.failed_attempts, line === c.log_lines.at(-1)?.line_no);
+    }
+    return { title, sub: sub || '', line, raw, clock: m[1] || '' };
+  });
+}
+
+/* What caught the attention of the rules, without a judgement. */
+function seen(c) {
+  const n = c.failed_attempts;
+  if (c.target_service === 'ssh') return [`${n} yanlış şifre`, c.logins.length ? `sonra ${name(c.logins[0])} hesabıyla giriş` : 'giriş olmadı'];
+  if (c.target_service === 'web') return [`${n + c.successful_attempts} web isteği`, 'saldırı koduna benzeyen metin içeriyor'];
+  if (c.target_service === 'firewall') return [`${c.indicators.length} farklı hedef`, 'kısa sürede bağlanmayı denedi'];
+  if (c.indicators.length) return [upper(esc(COMMAND[c.indicators[0]]?.[3] || c.indicators[0])), c.indicators.length > 1 ? `ve ${c.indicators.length - 1} hassas işlem daha` : 'hassas bir işlem'];
+  return [`${n} reddedilen komut`, 'yetkili komut denemesi'];
+}
+function harmless(c) {
+  const n = c.failed_attempts;
+  if (c.target_service === 'ssh') return n ? `${n} yanlış şifre${c.logins.length ? ', sonra giriş' : ''}. Herkesin yapabileceği kadar az.` : c.logins.length ? 'Hatasız giriş yaptı.' : 'Yanlış şifre denemesi yok.';
+  if (c.target_service === 'sudo') return 'Şüpheli bir yetkili komut çalıştırmadı.';
+  if (c.target_service === 'firewall') return `Yalnızca ${c.indicators.length} hedefe bağlanmayı denedi.`;
+  return 'Kayda değer bir saldırı izi yok.';
+}
+/* The explanation of the model for web cases is in English, then both texts are the same. */
+const inEnglish = v => v && v.reason === v.reason_en;
+function doubt(c) {
+  if (!c.investigation) return 'Investigator araştırmayı tamamlayamadı, bu yüzden karar verilmedi.';
+  if (!c.verification) return 'Verifier doğrulamayı tamamlayamadı, bu yüzden karar verilmedi.';
+  if (c.investigation.verdict !== 'attack') return 'Kurallar bu kaydı şüpheli buldu ama Investigator saldırı olarak görmedi.';
+  if (inEnglish(c.verification)) return 'Eşleşen metin saldırı kodu değil, sıradan bir yazı olabilir.';
+  return esc(plain(c.verification.reason));
+}
+
+/* One attacker (or one case to review) as the big screen shows it. */
+function profiles() {
+  const cases = S.rows.map(r => r.case).filter(Boolean), list = [];
+  for (const inc of S.incidents) {
+    const known = knownSource(inc);
+    const mine = cases.filter(c => c.target_service === 'sudo' ? inc.accounts.includes(c.suspect) : inc.source_ips.includes(c.suspect));
+    const depth = depthOfChain(inc, mine), story = chainStory(inc, mine);
+    const login = inc.steps.find(s => s.technique === 'T1078');
+    const times = inc.steps.map(s => s.timestamp).filter(Boolean);
+    const wiped = depth === 'root' && inc.steps.some(s => s.technique === 'T1685.006' && !s.text.endsWith('(reddedildi)'));
+    list.push({
+      kind: 'attack', label: known ? name(inc.source_ips[0]) : `${name(inc.accounts[0])} hesabı`, depth, story, actions: inc.actions, inc,
+      headline: known ? HEADLINE[depth] : 'Saldırı var ama hangi adresin yaptığı kesin değil.',
+      facts: [
+        known ? ['Kim', name(inc.source_ips[0]), isInternal(inc.source_ips[0]) ? 'iç ağdan bir adres' : 'dış ağdan bir adres']
+          : ['Kim', 'Kesin değil', `${inc.source_ips.map(name).join(' veya ')} olabilir`],
+        login ? ['Nasıl girdi', `${name(login.event.username)} hesabı`, known ? story[inc.steps.indexOf(login)].sub : 'hangi oturum olduğu kesin değil'] : ['Ne yaptı', story[0].title, story[0].sub],
+        ['Nereye ulaştı', reached[depth][0], wiped ? 'güvenlik loglarını da sildi' : reached[depth][1]],
+        ['Ne kadar sürdü', ...span(times[0], times.at(-1))],
+      ],
+      note: !known ? 'Bu adreslerin bir kısmı masum olabilir. Kimin yaptığı bulunmadan adresleri engelleme.' : inc.other_logins.length ? `Aynı hesapta o sırada ${inc.other_logins.map(name).join(', ')} adresinden de oturum açıktı. Bu adres saldırgan sayılmadı.` : '',
+    });
+  }
+  for (const c of cases) {
+    if (chainOf(c)) continue;
+    const kind = ownDecision(c);
+    // The commands of an unclear incident are already told there.
+    if (kind === 'safe' || S.incidents.some(inc => c.target_service === 'sudo' && inc.accounts.includes(c.suspect))) continue;
+    const sudo = c.target_service === 'sudo', depth = depthOf(c), what = seen(c), label = `${name(c.suspect)}${sudo ? ' hesabı' : ''}`;
+    const where = sudo ? 'sunucudaki bir hesap' : isInternal(c.suspect) ? 'iç ağdan bir adres' : 'dış ağdan bir adres';
+    if (kind === 'review') {
+      list.push({
+        kind, label, story: caseStory(c, false), actions: c.immediate_actions, case: c,
+        headline: 'Saldırı kesinleşmedi. Bir insan incelesin.',
+        facts: [['İncelenecek', label, where], ['Ne görüldü', ...what], ['Neden kesin değil', null, doubt(c)]],
+        note: 'Bu bir suçlama değil: kontrol bitene kadar kimseyi engelleme.',
+      });
+      continue;
+    }
+    const attack = ATTACK[c.investigation?.attack_type] || ATTACK.other_attack;
+    const ran = depth === 'root', story = caseStory(c, true), login = story.find(s => /\bAccepted \S+ for /.test(s.raw));
+    list.push({
+      kind, label, depth, story, actions: c.immediate_actions, case: c,
+      headline: !sudo ? HEADLINE[depth] : ran ? 'Saldırı var. Bir hesabın tam yetkisi kötüye kullanıldı.' : 'Saldırı var ama tam yetki denemeleri reddedildi.',
+      facts: [
+        ['Kim', label, sudo ? 'hesabı kimin kullandığı bu logda yok' : where],
+        depth === 'inside' ? ['Nasıl girdi', `${name(c.logins[0])} hesabı`, login?.sub || ''] : ['Ne yaptı', esc(attack[0]), what[0]],
+        ['Nereye ulaştı', reached[depth][0], reached[depth][1]],
+        ['Ne kadar sürdü', ...span(c.first_seen, c.last_seen)],
+      ],
+    });
+  }
+  const rank = p => p.kind === 'review' ? 99 : DEPTH.indexOf(p.depth);
+  return list.sort((a, b) => rank(a) - rank(b));
+}
+
+/* ---------- Drawing ---------- */
+
+const fold = (id, title, body) => `<details data-id="${id}"${S.open.has(id) ? ' open' : ''}><summary id="${id}">${title}</summary>${body}</details>`;
+const lines = list => `<ol class="lines">${list.map(e => `<li><span>${esc(e.line_no)}</span><code>${esc(e.raw)}</code></li>`).join('')}</ol>`;
+const bullets = list => `<ul class="bullets">${list.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`;
+
+function factList(facts) {
+  return `<dl class="facts${facts.length === 3 ? ' three' : ''}">${facts.map(([label, value, sub]) =>
+    `<div${value === null ? ' class="wide"' : ''}><dt>${label}</dt><dd${value === null ? ' class="text"' : ''}>${value === null ? sub : `${value}<small>${sub}</small>`}</dd></div>`).join('')}</dl>`;
+}
+
+function drawStory(p) {
+  return `<ol class="story${p.kind === 'attack' ? '' : ' neutral'}">${p.story.map((s, i) => {
+    const id = `step-${S.picked}-${i}`, open = S.open.has(id);
+    return `<li><div class="step"><time>${esc(s.clock ?? clock(s.time))}</time><b>${s.title}</b><span>${s.sub}</span>${
+      s.raw ? `<button class="link" type="button" id="${id}" data-act="toggle" aria-expanded="${open}">satır ${esc(s.line)}</button>` : ''}</div>${
+      s.raw && open ? `<div class="proof"><code>${esc(s.raw)}</code>${s.tech ? `<small>${esc(s.phase)}. Uluslararası saldırı kataloğundaki kodu: MITRE ATT&amp;CK ${esc(s.tech)}</small>` : ''}</div>` : ''}</li>`;
+  }).join('')}</ol>`;
+}
+
+function drawDecision(list) {
+  const attacks = list.filter(p => p.kind === 'attack');
+  const shown = attacks.length ? attacks : list;
+  const p = shown[S.picked];
+  const cases = S.rows.map(r => r.case);
+  if (!p) {
+    return `<section class="band safe"><div class="wrap"><h1 tabindex="-1">Saldırı bulunmadı.</h1>
+      <p>${cases.length} şüphelinin hepsi normal sınırların içinde. Bu sonuç yalnızca bu logdaki kayıtlar için geçerli.</p></div></section>
+      <div class="wrap cols"><section><h2>Neden zararsız?</h2><ul class="story neutral">${cases.slice(0, 7).map(c =>
+        `<li><b>${name(c.suspect)}</b> <span class="quiet">${SERVICE[c.target_service]}</span><br>${harmless(c)}</li>`).join('')}</ul></section>
+      <section><h2>Şimdi ne yapılmalı?</h2><p>Bu log için yapılacak bir şey yok.</p></section></div>`;
+  }
+  const limit = 5, many = shown.length > 1;
+  const picker = many ? `<div class="pick"><span>${attacks.length ? `Bu logda ${shown.length} ayrı saldırı var:` : `İncelenecek ${shown.length} kayıt var:`}</span>${
+    shown.slice(0, Math.max(limit, S.picked + 1)).map((x, i) => `<button type="button" id="pick-${i}" data-act="pick" data-i="${i}" aria-pressed="${i === S.picked}">${x.label}</button>`).join('')}${
+    shown.length > limit ? `<span>ve ${shown.length - Math.max(limit, S.picked + 1)} tane daha, aşağıdaki tabloda</span>` : ''}</div>` : '';
+  const summary = p.inc ? p.inc.summary : p.case.attack_description;
+  return `<section class="band ${p.kind}"><div class="wrap"><h1 tabindex="-1">${p.headline}</h1>${factList(p.facts)}${picker}</div></section>
+    <div class="wrap cols"><section><h2>Ne oldu?</h2>${drawStory(p)}${p.note && p.kind === 'attack' ? `<p class="note">${p.note}</p>` : ''}
+      ${summary ? fold(`summary-${S.picked}`, 'Modelin kendi özeti (İngilizce)', `<p lang="en" class="quiet">${esc(summary)}</p>`) : ''}</section>
+    <section><h2>${p.kind === 'attack' ? 'Şimdi ne yapılmalı?' : 'Önce ne kontrol edilmeli?'}</h2>
+      <ol class="todo">${p.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ol>${p.kind === 'review' ? `<p class="note">${p.note}</p>` : ''}</section></div>`;
+}
+
+function drawStrip() {
+  const groups = { attack: [], review: [], safe: [] };
+  S.rows.forEach((r, i) => r.case && groups[decide(r.case)].push(i));
+  const names = list => {
+    const unique = [...new Map(list.map(i => [S.rows[i].suspect, i])).values()];
+    return unique.slice(0, 2).map(i => `<button class="link" type="button" id="jump-${i}" data-act="jump" data-i="${i}">${name(S.rows[i].suspect)}${S.rows[i].service === 'sudo' ? ' hesabı' : ''}</button>`).join(', ')
+      + (unique.length > 2 ? ` ve ${unique.length - 2} diğer` : '');
+  };
+  return `<div class="strip"><div class="wrap"><b>${S.rows.length} şüpheli incelendi</b>${
+    Object.entries(groups).filter(([, l]) => l.length).map(([d, l]) => `${tag(d)}<span>${names(l)}</span>`).join('')}
+    <span class="grow"></span><button class="link" type="button" id="toBoard" data-act="board">Kararları göster</button></div></div>`;
+}
+
+/* The finished case decides what the cells say; the steps only fill them while the agents work. */
+function cells(r) {
+  const c = r.case;
+  if (!c) return AGENTS.map(a => r.cells[a] || ['', '', false, 'skip']);
+  if (c.threat_level === 'benign') return [['Zararsız, eledi', '', false, 'out'], ...Array(3).fill(['', '', false, 'skip'])];
+  const inv = c.investigation, ver = c.verification, missing = ['Tamamlayamadı', '', false, 'fail'];
+  return [
+    ['Şüpheli buldu', '', false, ''],
+    !inv ? missing : inv.verdict === 'attack' ? [(ATTACK[inv.attack_type] || ATTACK.other_attack)[0], '', false, ''] : ['Saldırı değil', '', false, 'unsure'],
+    !ver ? (inv ? missing : ['', '', false, 'skip']) : ver.status === 'confirmed' ? ['Saldırıyı doğruladı', '', false, ''] : ['Emin değil', '', false, 'unsure'],
+    ['Rapor hazır', '', false, ''],
+  ];
+}
+
+function drawRow(i) {
+  const r = S.rows[i], c = r.case, open = c && S.open.has(`row-${i}`), now = S.phase === 'live' && i === S.current && !c;
+  const chained = c && S.phase === 'done' && ownDecision(c) !== 'attack' && chainOf(c);
+  const last = c ? tag(decide(c)) + (chained ? '<span class="why">zincirle kesinleşti</span>' : '')
+    : now ? '<span class="tag now">İnceleniyor</span>' : `<span class="tag wait">${S.phase === 'live' ? 'Sırada' : 'İncelenmedi'}</span>`;
+  const who = c ? `<button class="link who" type="button" id="row-${i}" data-act="toggle" aria-expanded="${open}">${name(r.suspect)}</button>` : `<span class="who">${name(r.suspect)}</span>`;
+  return `<tr class="${now ? 'now' : c ? '' : 'waiting'}"${now ? ' id="now"' : ''}><th scope="row">${who}<small>${SERVICE[r.service] || esc(r.service)}</small></th>${
+    cells(r).map(([text, , on, look], k) => `<td data-agent="${AGENTS[k]}"><span class="cell ${on ? 'on' : look}">${esc(text) || '<span hidden>yok</span>'}</span></td>`).join('')}
+    <td data-agent="Son karar"><div>${last}</div></td></tr>${open ? `<tr class="detail"><td colspan="6">${drawCase(c)}</td></tr>` : ''}`;
+}
+
+const DOES = { Triage: 'kurallarla eler', Investigator: 'logda araştırır', Verifier: 'masum açıklama arar', Reporter: 'raporu yazar' };
+function drawBoard() {
+  const head = `<thead><tr><th scope="col" style="width:19%">Şüpheli</th>${AGENTS.map((a, k) =>
+    `<th scope="col" style="width:${[15, 19, 19, 14][k]}%"${S.phase === 'live' && S.agent === a ? ' class="on"' : ''}>${a}<small>${DOES[a]}</small></th>`).join('')}<th scope="col">Son karar</th></tr></thead>`;
+  if (S.phase !== 'done') return `<table class="board">${head}<tbody>${S.rows.map((_, i) => drawRow(i)).join('')}</tbody></table>`;
+
+  let rest = S.rows.map((_, i) => i), body = '';
+  for (const inc of S.incidents.filter(knownSource)) {
+    const mine = rest.filter(i => S.rows[i].case && chainOf(S.rows[i].case) === inc);
+    rest = rest.filter(i => !mine.includes(i));
+    body += `<tbody class="group"><tr class="head"><th colspan="6" scope="rowgroup">Correlator: ${mine.length > 1 ? `bu ${mine.length} kayıt` : 'bu kayıt ve ardından gelen işlemler'} aynı saldırganın işi</th></tr>${mine.map(drawRow).join('')}</tbody>`;
+  }
+  const order = { attack: 0, review: 1, safe: 2 }, key = i => order[decide(S.rows[i].case)];
+  rest.sort((a, b) => key(a) - key(b));
+  return `<table class="board">${head}${body}<tbody>${rest.map(drawRow).join('')}</tbody></table>`;
+}
+
+/* The label in front of these texts already says that the case is not confirmed. */
+const noIf = s => String(s).replace(/^Saldırıysa: /, '');
+
+function tool(step) {
+  const m = step.match(/^(\w+)\((.*)\)$/s) || [];
+  return { IpTimeline: `${m[2]} adresinin geçmişini okudu`, UserTimeline: `${m[2]} hesabının geçmişini okudu`, SearchLogs: `logda “${m[2]}” aradı`, SubmitReport: 'raporunu verdi' }[m[1]] || step;
+}
+
+/* Everything about one case, on request. The only place for rule levels, MITRE codes and the texts of the model. */
+function drawCase(c) {
+  const inv = c.investigation, ver = c.verification, sure = decide(c) === 'attack', chain = chainOf(c);
+  const attack = inv && (ATTACK[inv.attack_type] || ATTACK.other_attack);
+  const said = [['Triage', `${esc(plain(c.triage_reason))}<small>Kuralların verdiği önem: ${LEVEL[c.threat_level] || 'yok'}. Güven: %${Math.round((c.confidence || 0) * 100)}. Bu bir ön elemedir, son karar değildir.</small>`]];
+  if (c.threat_level !== 'benign') {
+    said.push(['Investigator', inv ? `${inv.verdict === 'attack' ? `${attack[0]}. <span class="quiet">${attack[1]}</span>` : 'Saldırı olmadığını düşünüyor.'}<small>Adımları: ${esc(inv.steps.map(tool).join(', sonra '))}.</small>` : 'Araştırmayı tamamlayamadı.']);
+    said.push(['Verifier', ver?.status === 'confirmed' ? `Saldırıyı doğruladı. ${inEnglish(ver) ? 'Eşleşen metin gerçekten saldırı kodu.' : esc(plain(ver.reason))}` : `Emin değil. ${doubt(c)}`]);
+    if (c.mitre_technique_id) said.push(['Reporter', `${sure ? '' : 'Saldırıysa türü: '}MITRE ATT&amp;CK ${esc(c.mitre_technique_id)}, <span lang="en">${esc(c.mitre_technique_name)}</span><small>Amaç: ${esc(noIf(c.attacker_intent))}</small><small>Olası etki: ${esc(noIf(c.potential_impact))}</small>`]);
+  }
+  if (S.phase === 'done' && chain) said.push(['Correlator', `Bu kaydı ${name(chain.source_ips[0])} adresinden gelen ${chain.steps.length} adımlık saldırıya bağladı.`]);
+  // On its own the case only got checks, but the chain settled it.
+  const settled = chain && ownDecision(c) !== 'attack', todo = settled ? chain.actions : c.immediate_actions;
+  const id = c.event_id, english = [inv?.summary, inEnglish(ver) ? ver.reason : '', c.attack_description].filter(Boolean);
+  // An unconfirmed case has only checks here: the agents never suggest blocking it.
+  return `<div class="case"><section><h3>Kim ne dedi?</h3><dl class="who-said">${said.map(([a, t]) => `<div><dt>${a}</dt><dd>${t}</dd></div>`).join('')}</dl>
+      ${english.length ? fold(`en-${id}`, 'Modelin kendi notları (İngilizce)', english.map(t => `<p lang="en" class="quiet">${esc(t)}</p>`).join('')) : ''}
+      ${c.similar_cases.length ? fold(`kb-${id}`, `Bilgi tabanındaki ${c.similar_cases.length} benzer vaka`, `<p class="quiet">Yalnızca bilgi içindir, kararı etkilemez.</p><div lang="en">${bullets(c.similar_cases)}</div>`) : ''}
+      ${c.errors.length ? fold(`err-${id}`, 'Teknik uyarılar', bullets(c.errors)) : ''}</section>
+    <section>${inv?.evidence.length ? `<h3>Kanıt: Investigator'ın gösterdiği satırlar</h3>${lines(inv.evidence)}` : ''}
+      ${fold(`all-${id}`, `Bu şüphelinin logdaki ${c.line_count} satırı${c.line_count > c.log_lines.length ? ` (${c.log_lines.length} tanesi)` : ''}`, lines(c.log_lines))}
+      ${todo.length ? `<h3>${sure ? 'Ne yapılmalı?' : 'Ne kontrol edilmeli?'}</h3>${bullets(todo)}
+        ${settled ? '' : fold(`later-${id}`, 'Sonraki adımlar', bullets([...c.short_term_actions, ...c.long_term_actions]))}` : ''}
+      ${c.example_commands.length ? fold(`cmd-${id}`, 'Kullanılabilecek komutlar', lines(c.example_commands.map(raw => ({ line_no: '$', raw })))) : ''}</section></div>`;
+}
+
+function drawLog() {
+  if (!S.log.length) return '';
+  let last = -1;
+  return fold('log', 'Agent\'ların bütün adımları', `<ol class="log">${S.log.map(l => {
+    const r = S.rows[l.row], fresh = l.row !== last && r;
+    last = l.row;
+    return `${fresh ? `<li><b class="new">${name(r.suspect)}, ${SERVICE[r.service] || ''}</b></li>` : ''}<li><time>${l.at} sn</time><b>${esc(l.agent === 'Knowledge base' ? 'Bilgi tabanı' : l.agent)}</b><span>${esc(l.text)}</span></li>`;
+  }).join('')}</ol>`);
+}
+
+function draw() {
+  const finished = S.rows.filter(r => r.case), attacks = finished.filter(r => ownDecision(r.case) === 'attack').length;
+  let html;
+  if (S.phase === 'done') {
+    html = `${drawDecision(profiles())}${drawStrip()}<section class="wrap" id="board" style="padding-bottom:36px">
+      <h2 style="margin-top:26px">Kim, neye karar verdi?</h2><p class="quiet">Ayrıntı ve kanıt için bir şüpheliye tıkla.</p>${drawBoard()}${drawLog()}</section>`;
+  } else {
+    const live = S.phase === 'live', sofar = attacks ? `Şu ana kadar ${attacks} kayıtta saldırı bulundu.` : '';
+    html = `<section class="band live"><div class="wrap"><h1 tabindex="-1">${live ? esc(S.headline) : 'Analiz yarıda kaldı, sonuç eksik.'}</h1>
+      <p>${live ? '' : `${esc(S.error.replace(/[.!?]?$/, m => m || '.'))} `}${S.rows.length ? `${finished.length} / ${S.rows.length} şüpheli bitti. ${sofar}` : ''}</p>
+      <div class="bar"><i style="width:${S.rows.length ? 100 * finished.length / S.rows.length : 0}%"></i></div></div></section>
+      <section class="wrap" style="padding-bottom:36px">${S.rows.length ? drawBoard() : ''}
+      ${live && S.rows.length ? `<p class="note">${S.agent === 'Correlator' ? '<span class="tag now">Correlator çalışıyor</span> Aynı saldırgana ait kayıtları arıyor.' : 'Correlator herkes bitince çalışacak ve aynı saldırgana ait kayıtları birleştirecek.'}</p>` : ''}${drawLog()}</section>`;
+  }
+  // Screen readers follow this line, because it is not replaced. The final headline gets the focus instead.
+  if (S.phase === 'live' && $('spoken').textContent !== S.headline) $('spoken').textContent = S.headline;
+  // Drawing replaces the page, so the focus is put back on the same control.
+  const focused = document.activeElement?.id;
+  $('runView').innerHTML = html;
+  if (focused && $('runView').contains($(focused))) $(focused).focus({ preventScroll: true });
+}
+
+function count() {
+  const s = Math.round(((S.ended || Date.now()) - S.started) / 1000);
+  $('count').textContent = S.rows.length ? `${S.phase === 'live' ? `${Math.max(S.current + 1, 1)} / ${S.rows.length} şüpheli, ` : 'Süre: '}${s} sn` : '';
+}
+
+function show(view) {
+  $('startView').hidden = view !== 'start';
+  $('runView').hidden = view === 'start';
+  $('stopBtn').hidden = S.phase !== 'live' || view === 'start';
+  $('newBtn').hidden = S.phase === 'live' || view === 'start';
+  $('source').textContent = view === 'start' ? '' : S.source;
+  if (view === 'start') $('count').textContent = '';
+}
+
+/* ---------- Running an analysis ---------- */
+
+const onMessage = {
+  queue(list) { S.rows = list.map(r => ({ ...r, cells: {}, case: null })); },
+  suspect({ number }) { S.current = number - 1; S.agent = 'Triage'; },
   step({ agent, text }) {
-    if (agent === 'Correlator') this.progress('Vakalar birleştiriliyor', 100);
-    this.append(`<div class="live-step"><b>${agentIcons[agent] || ''} ${esc(agent)}</b><span>${esc(text)}</span></div>`);
+    const row = agent === 'Correlator' ? null : S.rows[S.current];
+    const [cell, line, working, look] = read(agent, text, row);
+    S.log.push({ at: Math.round((Date.now() - S.started) / 1000), agent, text: line, row: row ? S.current : -1 });
+    if (agent === 'Knowledge base') return;
+    S.agent = agent;
+    if (row) row.cells[agent] = [cell, '', working, look];
+    if (working) S.headline = `${agent}, ${line}`;
   },
+  case(data) { S.rows[S.current].case = data; },
+  incident(data) { S.incidents.push(data); },
+  error(message) { throw new Error(`Hata: ${message}`); },
 };
 
 /* The API answers with one JSON object per line, as soon as something happens. */
-async function readMessages(res, onMessage) {
+async function readMessages(res, handle) {
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let rest = '';
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    const lines = (rest + value).split('\n');
-    rest = lines.pop();
-    lines.filter(Boolean).forEach(line => onMessage(JSON.parse(line)));
+    const parts = (rest + value).split('\n');
+    rest = parts.pop();
+    parts.filter(Boolean).forEach(line => handle(JSON.parse(line)));
   }
 }
 
-async function analyze(payload) {
-  const res = await fetch('/api/analyze', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new Error((body && body.detail) || `HTTP ${res.status}`);
-  }
-  const results = { incidents: [], events: [] };
-  live.start();
-  renderResults(results);
-  await readMessages(res, ({ type, data }) => {
-    if (type === 'suspect') live.suspect(data);
-    else if (type === 'step') live.step(data);
-    else if (type === 'error') throw new Error(data);
-    else {
-      if (type === 'incident') results.incidents.push(data);
-      else {
-        results.events.push(data);
-        results.events.sort((a, b) => threatOrder[a.threat_level] - threatOrder[b.threat_level]);
-      }
-      renderResults(results);
-    }
-  }).catch(e => { live.progress('Analiz durdu', 0); throw e; });
-  live.progress('Analiz tamamlandı', 100);
+/* Harmless suspects can arrive by the hundred, so messages that come together are drawn once. */
+let drawing = null;
+function drawLive() {
+  drawing = null;
+  if (S.phase !== 'live') return;
+  draw();
+  count();
+  if (S.follow) $('now')?.scrollIntoView({ block: 'nearest' });
 }
 
-async function runAnalysis() {
-  const btn = document.getElementById('runBtn');
-  const label = document.getElementById('runBtnLabel');
-  const hint = document.getElementById('runHint');
-  const errorBox = document.getElementById('errorBox');
-  const activeTab = document.querySelector('.tab-btn.active').dataset.tab;
-
-  let payload;
-  if (activeTab === 'file') {
-    const file = document.getElementById('logFileSelect').value;
-    if (!file) { errorBox.innerHTML = '<div class="alert error"><b>Hata:</b> log dosyası seçilmedi.</div>'; return; }
-    payload = { log_file: file };
-  } else {
-    const text = document.getElementById('logTextArea').value.trim();
-    if (!text) { errorBox.innerHTML = '<div class="alert error"><b>Hata:</b> log metni boş.</div>'; return; }
-    const logType = document.getElementById('pasteLogType').value;
-    payload = { log_text: text, log_type: logType };
-  }
-
-  errorBox.innerHTML = '';
-  btn.disabled = true;
-  label.innerHTML = '<span class="spinner"></span> Analiz ediliyor…';
-  hint.textContent = 'Biten vakalar aşağıda görünür.';
-
+async function analyze(payload, source) {
+  reset(source);
+  const run = S.abort;
+  let started = false;
+  const timer = setInterval(count, 500);
   try {
-    await analyze(payload);
-    await Promise.all([loadRecent(), loadKB(), loadStatus()]);
+    const res = await fetch('/api/analyze', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: run.signal,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(res.status === 422
+        ? 'Burada tanıdığım bir log satırı yok. SSH, web erişim, sudo ve güvenlik duvarı loglarını okuyabiliyorum.'
+        : (typeof body?.detail === 'string' && body.detail) || `Sunucu isteği kabul etmedi (HTTP ${res.status}).`);
+    }
+    started = true;
+    show('run');
+    draw();
+    scrollTo(0, 0);
+    await readMessages(res, ({ type, data }) => {
+      onMessage[type]?.(data);
+      drawing ??= setTimeout(drawLive, 40);
+    });
+    if (S.rows.some(r => !r.case)) throw new Error('Sunucuyla bağlantı koptu.');
+    S.phase = 'done';
   } catch (e) {
-    errorBox.innerHTML = `<div class="alert error"><b>Hata:</b> ${esc(e.message)}</div>`;
+    const message = run.signal.aborted ? 'Analizi sen durdurdun.' : e instanceof TypeError ? 'Sunucuya ulaşılamadı. Dashboard hâlâ çalışıyor mu?' : e.message;
+    if (!started) {
+      S.phase = 'start';
+      $('formError').innerHTML = `<p class="alert">${esc(message)}</p>`;
+      return;
+    }
+    S.phase = 'stopped';
+    S.error = message;
   } finally {
-    btn.disabled = false;
-    label.textContent = 'Analizi Çalıştır';
-    hint.textContent = '';
+    clearInterval(timer);
+    S.ended = Date.now();
+  }
+  show('run');
+  draw();
+  count();
+  scrollTo(0, 0);
+  document.querySelector('#runView h1').focus({ preventScroll: true });
+  loadStatus(); loadRecent(); loadKB();
+}
+
+/* ---------- Start page ---------- */
+
+async function api(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadStatus() {
+  const el = $('model');
+  try {
+    const s = await api('/api/status');
+    el.className = `model ${s.ollama_connected ? 'ok' : 'bad'}`;
+    el.textContent = s.ollama_connected ? 'Yerel model hazır' : 'Yerel model kapalı';
+    el.title = `${s.ollama_model}: ${s.ollama_message}`;
+  } catch {
+    el.className = 'model bad';
+    el.textContent = 'Sunucuya ulaşılamıyor';
   }
 }
 
-document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => setSource(b.dataset.tab)));
-document.getElementById('runBtn').addEventListener('click', runAnalysis);
-document.getElementById('refreshRecentBtn').addEventListener('click', loadRecent);
+const SAMPLES = {
+  'lab/logs/attack_chain/sample_syslog.log': 'Karışık log: normal günlük işler ve bir saldırı',
+  'lab/logs/ssh_bruteforce/sample_auth.log': 'Uzaktan giriş (SSH) kayıtları',
+  'lab/logs/web_sqli_xss/sample_access.log': 'Web sitesi erişim kayıtları',
+  'lab/logs/sudo_privesc/sample_auth.log': 'Yetkili komut (sudo) kayıtları',
+  'lab/logs/firewall_portscan/sample_ufw.log': 'Güvenlik duvarı kayıtları',
+};
+async function loadSamples() {
+  const select = $('logFile');
+  try {
+    const files = await api('/api/logs/samples');
+    const known = Object.keys(SAMPLES).filter(f => files.includes(f)), others = files.filter(f => !SAMPLES[f]);
+    const option = f => `<option value="${esc(f)}">${esc(SAMPLES[f] || f.replace(/^lab\/logs\//, ''))}</option>`;
+    select.innerHTML = known.map(option).join('') + (others.length ? `<optgroup label="Ölçüm için etiketli loglar">${others.map(option).join('')}</optgroup>` : '')
+      || '<option value="">Hazır log bulunamadı</option>';
+  } catch {
+    select.innerHTML = '<option value="">Loglar yüklenemedi</option>';
+  }
+}
+
+async function loadKB() {
+  try {
+    const list = await api('/api/kb/cases');
+    $('kbTitle').textContent = `Bilgi tabanı: ${list.length} geçmiş vaka`;
+    $('kbBody').innerHTML = `<p class="quiet">Rapora benzer vaka olarak eklenir, kararları etkilemez.</p>
+      <table class="list"><thead><tr><th scope="col">Vaka</th><th scope="col">Tür</th><th scope="col">MITRE kodu</th></tr></thead><tbody lang="en">${
+      list.map(c => `<tr><td>${esc(c.title)}</td><td lang="tr">${esc(ATTACK[c.attack_type]?.[0] || c.attack_type.replace(/_/g, ' '))}</td><td>${esc(c.mitre_technique_id)}</td></tr>`).join('')}</tbody></table>`;
+  } catch {
+    $('kbBody').textContent = 'Bilgi tabanı yüklenemedi.';
+  }
+}
+
+async function loadRecent() {
+  try {
+    const list = await api('/api/events/recent');
+    $('recent').hidden = !list.length;
+    $('recentBody').innerHTML = `<p class="quiet">Yalnızca bellekte durur, sunucu kapanınca silinir. Kayıtların tek başına aldığı karardır.</p>
+      <table class="list"><thead><tr><th scope="col">Şüpheli</th><th scope="col">Kaynak</th><th scope="col">Karar</th></tr></thead><tbody>${
+      list.map(c => `<tr><td>${name(c.suspect)}</td><td>${SERVICE[c.target_service] || ''}</td><td>${tag(ownDecision(c))}</td></tr>`).join('')}</tbody></table>`;
+  } catch { /* The page works without it. */ }
+}
+
+$('form').addEventListener('change', e => {
+  if (e.target.name !== 'from') return;
+  $('fromFile').hidden = e.target.value !== 'file';
+  $('fromPaste').hidden = e.target.value !== 'paste';
+});
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const paste = e.target.from.value === 'paste', text = $('logText').value.trim(), file = $('logFile').value;
+  $('formError').innerHTML = '';
+  if (S.phase === 'live') return;
+  if (paste ? !text : !file) {
+    $('formError').innerHTML = `<p class="alert">${paste ? 'Önce log satırlarını yapıştır.' : 'Önce bir log dosyası seç.'}</p>`;
+    return;
+  }
+  analyze(paste ? { log_text: text, log_type: $('logType').value } : { log_file: file }, paste ? 'yapıştırılan log' : file.replace(/^lab\/logs\//, ''));
+});
+
+const ACT = {
+  new() { show('start'); scrollTo(0, 0); $('form').querySelector('input:checked').focus(); },
+  stop() { S.abort.abort(); },
+  toggle(b) { S.open.has(b.id) ? S.open.delete(b.id) : S.open.add(b.id); draw(); },
+  pick(b) { S.picked = +b.dataset.i; draw(); },
+  board() { $('board').scrollIntoView(); },
+  jump(b) { S.open.add(`row-${b.dataset.i}`); draw(); const row = $(`row-${b.dataset.i}`); row.scrollIntoView({ block: 'start' }); row.focus({ preventScroll: true }); },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); });
+document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) S.open[e.target.open ? 'add' : 'delete'](id); }, true);
+// The table follows the active suspect until the reader scrolls.
+for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { S.follow = false; }, { passive: true });
 
 loadStatus();
 loadSamples();

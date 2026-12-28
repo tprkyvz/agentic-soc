@@ -51,11 +51,14 @@ def messages(text):
 
 def test_a_run_arrives_step_by_step():
     received = messages(LOG)
-    assert [m["type"] for m in received if m["type"] != "step"] == ["suspect", "case", "suspect", "case", "incident"]
-    assert received[0]["data"] == {"suspect": IP, "service": "ssh", "number": 1, "total": 2}
+    assert [m["type"] for m in received if m["type"] != "step"] == [
+        "queue", "suspect", "case", "suspect", "case", "incident",
+    ]
+    assert received[0]["data"] == [{"suspect": IP, "service": "ssh"}, {"suspect": "deploy", "service": "sudo"}]
+    assert received[1]["data"] == {"suspect": IP, "service": "ssh", "number": 1, "total": 2}
 
     first_case = [m["type"] for m in received].index("case")
-    steps = [(m["data"]["agent"], m["data"]["text"]) for m in received[1:first_case]]
+    steps = [(m["data"]["agent"], m["data"]["text"]) for m in received[2:first_case]]
     assert [agent for agent, _ in steps] == [
         "Triage", *["Investigator"] * 4, "Verifier", "Verifier", "Reporter", "Knowledge base",
     ]
@@ -66,6 +69,25 @@ def test_a_run_arrives_step_by_step():
     assert received[first_case]["data"]["verification"]["status"] == "confirmed"
     assert received[-1]["data"]["accounts"] == ["deploy"]
     assert [e["suspect"] for e in app._recent_events] == ["deploy", IP]
+
+
+def test_every_claim_comes_with_its_log_line():
+    received = messages(LOG)
+    lines = LOG.splitlines()
+    case = next(m["data"] for m in received if m["type"] == "case")
+    assert [(e["line_no"], e["raw"]) for e in case["log_lines"]] == list(enumerate(lines[:13], 1))
+    assert (case["logins"], case["line_count"]) == (["deploy"], 13)
+    assert case["first_seen"].endswith("02:00:00") and case["last_seen"].endswith("02:00:20")
+
+    steps = received[-1]["data"]["steps"]
+    assert [s["event"]["raw"] for s in steps] == [lines[s["line_no"] - 1] for s in steps]
+
+
+def test_a_long_log_is_shortened_to_its_first_and_last_lines():
+    log = "\n".join(f"Failed password for a from {IP} port {n} ssh2" for n in range(1, 101))
+    case = next(m["data"] for m in messages(log) if m["type"] == "case")
+    assert [e["line_no"] for e in case["log_lines"]] == [*range(1, 41), *range(91, 101)]
+    assert (case["line_count"], case["first_seen"]) == (100, None)
 
 
 def test_a_crash_is_reported_and_ends_the_stream(monkeypatch):

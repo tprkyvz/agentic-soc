@@ -16,7 +16,7 @@ leave it. The default model fits on a laptop GPU with 4 GB of VRAM.
 > **Status:** working prototype for SSH, web, `sudo` and firewall logs, under active
 > development.
 
-![The incident view joins a port scan, a password attack and root commands into one timeline](docs/images/incident.png)
+![The result: an attack, who did it, how far they got, the timeline from port scan to deleted logs, and what to do](docs/images/incident.png)
 
 ## How it works
 
@@ -104,11 +104,13 @@ python -m src.agentic_soc.main --log-file lab/logs/attack_chain/sample_syslog.lo
 python -m src.agentic_soc.webapp
 ```
 
-Open <http://127.0.0.1:8000> to pick a sample log or paste log lines. The page shows live
-what every agent is doing, each finished investigation with its evidence, and the attacks
-that span several log types. The analysis history is kept in memory only.
+Open <http://127.0.0.1:8000> to pick a sample log or paste log lines. While the
+analysis runs, a table shows which agent is working on which suspect and what each of them
+decided. When it is finished, the page opens with one decision: attack, needs human review
+or harmless. Below it are the story of the attack with its log lines and what to do next.
+The analysis history is kept in memory only.
 
-![The dashboard shows every step of the agents while they work](docs/images/agents-live.png)
+![A table shows which agent is working on which suspect and what each of them decided](docs/images/agents-live.png)
 
 The interface and the recommended actions are in Turkish; the model writes in English.
 

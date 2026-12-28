@@ -37,6 +37,9 @@ _TEMPLATE_PATH = Path(__file__).parent / "templates" / "dashboard.html"
 _recent_events: list[dict] = []
 _MAX_RECENT = 50
 
+# Log lines sent along with a case: the first ones and the last ones.
+_FIRST_LINES, _LAST_LINES = 40, 10
+
 
 class AnalyzeRequest(BaseModel):
     log_file: str | None = None
@@ -51,6 +54,9 @@ def _summarize(result: dict) -> dict:
     investigation = state.investigation_result
     analysis = state.analysis_result
     mitigation = state.mitigation_result
+    own = state.own_events()
+    times = [e.timestamp for e in own if e.timestamp]
+    shown = own if len(own) <= _FIRST_LINES + _LAST_LINES else own[:_FIRST_LINES] + own[-_LAST_LINES:]
 
     return {
         "event_id": state.event.event_id,
@@ -59,6 +65,11 @@ def _summarize(result: dict) -> dict:
         "failed_attempts": state.event.failed_attempts,
         "successful_attempts": state.event.successful_attempts,
         "indicators": state.event.indicators,
+        "logins": list(dict.fromkeys(e.username for e in own if e.log_type == "ssh" and e.action == "accepted")),
+        "first_seen": min(times).isoformat() if times else None,
+        "last_seen": max(times).isoformat() if times else None,
+        "line_count": len(own),
+        "log_lines": [{"line_no": e.line_no, "raw": e.raw} for e in shown],
         "threat_level": triage.threat_level.value if triage else None,
         "confidence": triage.confidence if triage else None,
         "triage_reason": triage.reason if triage else None,
@@ -153,7 +164,12 @@ def api_analyze(req: AnalyzeRequest) -> StreamingResponse:
 
 
 def _messages(security_events: list[SecurityEvent], parsed: list[Event]) -> Iterator[str]:
-    """The run as one JSON object per line: {"type": ..., "data": ...}, see stream_analysis."""
+    """
+    The run as one JSON object per line: {"type": ..., "data": ...}, see stream_analysis.
+    The first one, "queue", lists every suspect, so that the page can show who is still waiting.
+    """
+    yield _message("queue", [{"suspect": e.suspect, "service": e.target_service} for e in security_events])
+    by_line = {e.line_no: e for e in parsed}
     for kind, data in stream_analysis(security_events, parsed):
         if kind == "case":
             data = _summarize(data)
@@ -161,4 +177,10 @@ def _messages(security_events: list[SecurityEvent], parsed: list[Event]) -> Iter
             del _recent_events[_MAX_RECENT:]
         elif kind == "incident":
             data = data.model_dump(mode="json")
-        yield json.dumps({"type": kind, "data": data}, ensure_ascii=False, default=str) + "\n"
+            for step in data["steps"]:
+                step["event"] = by_line[step["line_no"]].model_dump(mode="json")
+        yield _message(kind, data)
+
+
+def _message(kind: str, data: object) -> str:
+    return json.dumps({"type": kind, "data": data}, ensure_ascii=False, default=str) + "\n"
